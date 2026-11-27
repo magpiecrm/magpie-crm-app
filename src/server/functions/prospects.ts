@@ -142,6 +142,7 @@ const personInput = z.object({
   source: z.enum(['socialfetch', 'web']),
   profileChecked: z.boolean().optional(),
   fromWebsite: z.boolean().optional(),
+  origin: z.enum(['website', 'registry', 'web']).optional(),
   previously: z.enum(['saved', 'revealed']).optional(),
   email: z.string().trim().toLowerCase().email().max(254).optional(),
   emailStatus: z.enum(EMAIL_STATUSES).optional(),

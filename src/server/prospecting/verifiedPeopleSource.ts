@@ -33,7 +33,7 @@ import { requireSocialFetchKey } from './settings'
 import { classifySeniority } from './seniority'
 import { logSearch, newSearchId } from './searchLog'
 import type { PlacesPlan } from './searchPlaces'
-import { HEADCOUNT_BUCKETS, type HeadcountBucket, type Page, type PeopleFilters, type PersonResult } from './types'
+import { HEADCOUNT_BUCKETS, PERSON_ORIGINS, originOf, type HeadcountBucket, type Page, type PeopleFilters, type PersonResult } from './types'
 
 /** How long to keep polling one search before returning what it has. */
 const MAX_WAIT_MS = 7 * 60_000
@@ -185,6 +185,8 @@ interface HostPerson {
   titleVerified: boolean
   /** Found on their company's website rather than a profile (the host's sitefounders). */
   fromWebsite?: boolean
+  /** Where the host found them, when it says: its routes beyond profiles (website, registry, web). */
+  origin?: string
   country: string | null
   company: { name: string; slug: string | null; url: string | null; industry: string | null; sizeBand: string | null; employees: number | null; website: string | null } | null
 }
@@ -193,6 +195,8 @@ interface HostPerson {
 function mapPerson(row: HostPerson, searchId: string): PersonResult {
   const [firstName, lastName] = splitName(row.name)
   const c = row.company
+  // A host that names no origin still marks its website people.
+  const origin = PERSON_ORIGINS.find((o) => o === row.origin) ?? (row.fromWebsite ? 'website' : null)
   return {
     profileUrl: row.profileUrl,
     firstName,
@@ -210,7 +214,7 @@ function mapPerson(row: HostPerson, searchId: string): PersonResult {
     // liscrape already confirmed the employer against the live profile, so saving needn't pay to look it up again.
     // Someone found on a company's own site has no profile to look up, and works where the site says.
     profileChecked: true,
-    ...(row.fromWebsite ? { fromWebsite: true } : {}),
+    ...(origin ? { fromWebsite: true, origin } : {}),
     ...(c?.sizeBand ? { companySize: bandToBucket(c.sizeBand) } : {}),
     ...(c ? {} : { noCompany: true }),
     searchId,
@@ -564,6 +568,7 @@ export async function verifiedPeopleSearch(
   let stop = 'time limit'
   let roundFound = 0
   let websiteFound = 0
+  const foundBy: Record<string, number> = {}
   /** Left out for not matching the keyword, before anything else was done for them. */
   let noKeyword = 0
 
@@ -625,6 +630,7 @@ export async function verifiedPeopleSearch(
         const person = mapPerson(row, searchId)
         ;(person.fromWebsite ? fromWebsite : fresh).push(person)
         if (person.fromWebsite) websiteFound++
+        foundBy[originOf(person)] = (foundBy[originOf(person)] ?? 0) + 1
       }
       return fresh
     }
@@ -718,8 +724,15 @@ export async function verifiedPeopleSearch(
   const shown = usable()
   const onWebsites = items.filter((p) => p.fromWebsite)
   const websiteCounts: Record<string, number> = websiteFound ? { websiteFound, websiteShown: onWebsites.filter((p) => !funnel.hidden(p)).length, websiteHidden: onWebsites.filter(funnel.hidden).length } : {}
+  // The same split for every place the host looks, so its routes can be compared (found, shown and charged, hidden).
+  const byOrigin: Record<string, number> = {}
+  for (const [origin, n] of Object.entries(foundBy)) byOrigin[`found.${origin}`] = n
+  for (const p of items) {
+    const key = `${funnel.hidden(p) ? 'hidden' : 'shown'}.${originOf(p)}`
+    byOrigin[key] = (byOrigin[key] ?? 0) + 1
+  }
   const carried: Record<string, number> = { ...(heldOver ? { heldOver } : {}), ...(cutShort && funnel.at ? { leftFinishing: 1 } : {}) }
-  const counts = { hits: found, shown, rounds, places, ...(matchesKeyword ? { noKeyword } : {}), ...kept.counts, prospectCredits: shown, ...websiteCounts, ...carried, ...statCounts(stats) }
+  const counts = { hits: found, shown, rounds, places, ...(matchesKeyword ? { noKeyword } : {}), ...kept.counts, prospectCredits: shown, ...websiteCounts, ...byOrigin, ...carried, ...statCounts(stats) }
   const details = noKeyword
     ? [`${noKeyword} ${noKeyword === 1 ? 'person was' : 'people were'} left out because the keyword isn't in ${noKeyword === 1 ? 'their job title, their employer’s name or its industry' : 'their job titles, their employers’ names or industries'}.`, ...kept.details]
     : kept.details

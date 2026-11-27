@@ -953,7 +953,7 @@ class JsonDb {
   }
 
   /** Counts how an email lookup ended against the search that showed the person; false if that search has no line. */
-  noteSearchLookup(id: string, outcome: string, how: { source?: string; check?: string; website?: boolean } = {}): boolean {
+  noteSearchLookup(id: string, outcome: string, how: { source?: string; check?: string; website?: boolean; origin?: string } = {}): boolean {
     const entry = this.data.search_log?.find((e) => e.id === id)
     if (!entry) return false
     const add = (into: Record<string, number>) => void (into[outcome] = (into[outcome] ?? 0) + 1)
@@ -961,6 +961,7 @@ class JsonDb {
     if (how.source) add(((entry.lookupsBySource ??= {})[how.source] ??= {}) as Record<string, number>)
     add(((entry.lookupsByCheck ??= {})[how.check ?? 'none'] ??= {}) as Record<string, number>)
     if (how.website) add((entry.lookupsFromWebsite ??= {}) as Record<string, number>)
+    add(((entry.lookupsByOrigin ??= {})[how.origin ?? (how.website ? 'website' : 'linkedin')] ??= {}) as Record<string, number>)
     this.save()
     return true
   }

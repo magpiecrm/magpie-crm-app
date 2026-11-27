@@ -128,6 +128,13 @@ export interface CurrentJob {
   startedOn?: string | null
 }
 
+/** Where a person was found other than a LinkedIn profile (PersonResult.origin). */
+export type PersonOrigin = 'website' | 'registry' | 'web'
+export const PERSON_ORIGINS: readonly PersonOrigin[] = ['website', 'registry', 'web']
+
+/** Where a person was found, for counting: `linkedin` unless the search said otherwise. */
+export const originOf = (p: { origin?: PersonOrigin; fromWebsite?: boolean }): PersonOrigin | 'linkedin' => p.origin ?? (p.fromWebsite ? 'website' : 'linkedin')
+
 export interface PersonResult {
   profileUrl: string
   firstName: string
@@ -156,6 +163,13 @@ export interface PersonResult {
    * live profile. Saved with the source `website`.
    */
   fromWebsite?: boolean
+  /**
+   * Where a host's search found them, when it wasn't a LinkedIn profile: a
+   * company's own website, a public company register, or another web page
+   * that names them beside their job. Absent means a profile. Each of these
+   * is `fromWebsite` too (no profile to look up or save a link to).
+   */
+  origin?: PersonOrigin
   /**
    * Their profile has already been looked up (3 credits), whether or not it
    * listed a current job. Saving won't pay for the same lookup again.

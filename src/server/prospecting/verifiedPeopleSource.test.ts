@@ -107,6 +107,28 @@ describe('verifiedPeopleSearch', () => {
       expect(logSearch).toHaveBeenLastCalledWith(expect.objectContaining({ counts: expect.objectContaining({ websiteFound: 3, websiteShown: 1, websiteHidden: 1 }) }))
     })
 
+    it('are counted by where the host found them, a register or a web page as well', async () => {
+      const from = (name: string, origin: string) => person({ profileUrl: `https://register.example/company/1#${name}`, name: `A ${name}`, titleVerified: false, origin })
+      const dead: VerifiedFunnel = {
+        prepare: async (people) => people.map((p) => (p.lastName === 'reg2' ? { ...p, catchAll: true } : p)),
+        hidden: (p: PersonResult) => Boolean(p.catchAll),
+        findableFirst: (people) => people,
+        plan: { places: [], placesOnly: false },
+        nextRound: () => false,
+        finish: () => ({ counts: {}, usage: {}, details: [], resumed: false, nextCursor: null }),
+      }
+      const c = calls([{ found: 5, nextCursor: 5, people: [profile('one'), site('web1'), from('reg1', 'registry'), from('reg2', 'registry'), from('page1', 'web')] }])
+      const page = await verifiedPeopleSearch({ titles: ['Founder'], count: 10 }, {}, { ...deps(c), funnel: dead })
+      // Each has no profile to look up, whatever the host called its origin.
+      expect(page.items.find((p) => p.lastName === 'reg1')).toMatchObject({ origin: 'registry', fromWebsite: true, profileChecked: true })
+      expect(page.items.find((p) => p.lastName === 'one')?.origin).toBeUndefined()
+      expect(logSearch).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          counts: expect.objectContaining({ 'found.linkedin': 1, 'found.website': 1, 'found.registry': 2, 'found.web': 1, 'shown.linkedin': 1, 'shown.registry': 1, 'hidden.registry': 1, 'shown.web': 1 }),
+        }),
+      )
+    })
+
     it('still come through when the search runs out of time', async () => {
       let t = 0
       const c = { start: async () => ({ id: 's1' }), poll: async () => ({ status: 'running', found: 1, nextCursor: 1, people: [site('web1')] }), cancel: async () => {} }
