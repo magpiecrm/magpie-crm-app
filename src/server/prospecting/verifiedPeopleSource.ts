@@ -228,6 +228,8 @@ interface HostStats {
   siteIgnored: number
   candidates: number
   rejected: Record<string, number>
+  /** The proxy data the search has used so far, as the host reckons it: what the search cost. */
+  bytes?: number
 }
 
 interface HostPage {
@@ -254,6 +256,7 @@ function addStats(a: HostStats | null, b: HostStats | null): HostStats | null {
     siteIgnored: a.siteIgnored + b.siteIgnored,
     candidates: a.candidates + b.candidates,
     rejected,
+    bytes: (a.bytes ?? 0) + (b.bytes ?? 0),
   }
 }
 
@@ -268,6 +271,7 @@ function subStats(a: HostStats | null, b: HostStats | null): HostStats | null {
     siteIgnored: Math.max(0, a.siteIgnored - b.siteIgnored),
     candidates: Math.max(0, a.candidates - b.candidates),
     rejected,
+    bytes: Math.max(0, (a.bytes ?? 0) - (b.bytes ?? 0)),
   }
 }
 
@@ -278,6 +282,7 @@ function statCounts(stats: HostStats | null): Record<string, number> {
     serpErrors: stats.engineErrors,
     serpSiteIgnored: stats.siteIgnored,
     candidates: stats.candidates,
+    ...(stats.bytes ? { hostBytes: stats.bytes } : {}),
     ...Object.fromEntries(Object.entries(stats.rejected ?? {}).map(([why, n]) => [`rejected: ${why}`, n])),
   }
 }
