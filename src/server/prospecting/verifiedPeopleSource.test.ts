@@ -22,14 +22,14 @@ const person = (over: Record<string, unknown> = {}) => ({
 })
 
 /** A host transport that yields `pages` of poll responses in order, then 'done'. */
-function calls(pages: Array<{ found: number; nextCursor: number | null; people: any[] }>) {
+function calls(pages: Array<{ found: number; nextCursor: number | null; people: any[]; stats?: any }>) {
   let i = 0
   return {
     start: async () => ({ id: 's1' }),
     poll: async () => {
       const p = pages[i] ?? { found: pages.at(-1)?.found ?? 0, nextCursor: null, people: [] }
       i++
-      return { status: i >= pages.length ? 'done' : 'running', found: p.found, nextCursor: p.nextCursor, people: p.people }
+      return { status: i >= pages.length ? 'done' : 'running', found: p.found, nextCursor: p.nextCursor, people: p.people, ...('stats' in p ? { stats: p.stats } : {}) }
     },
   }
 }
@@ -105,6 +105,13 @@ describe('verifiedPeopleSearch', () => {
       const c = calls([{ found: 4, nextCursor: 4, people: [profile('one'), site('web1'), site('web2'), site('web3')] }])
       await verifiedPeopleSearch({ titles: ['Founder'], count: 2 }, {}, { ...deps(c), funnel: dead })
       expect(logSearch).toHaveBeenLastCalledWith(expect.objectContaining({ counts: expect.objectContaining({ websiteFound: 3, websiteShown: 1, websiteHidden: 1 }) }))
+    })
+
+    it('logs what the host says the search used of its data, in all and by where it looked', async () => {
+      const stats = { searches: 3, engineErrors: 0, siteIgnored: 0, candidates: 9, rejected: {}, bytes: 5_000, bySource: { linkedin: { bytes: 4_000 }, registry: { bytes: 1_000 } } }
+      const c = calls([{ found: 1, nextCursor: 1, people: [profile('one')], stats }])
+      await verifiedPeopleSearch({ titles: ['Founder'], count: 1 }, {}, deps(c))
+      expect(logSearch).toHaveBeenLastCalledWith(expect.objectContaining({ counts: expect.objectContaining({ hostBytes: 5_000, 'bytes.linkedin': 4_000, 'bytes.registry': 1_000 }) }))
     })
 
     it('are counted by where the host found them, a register or a web page as well', async () => {

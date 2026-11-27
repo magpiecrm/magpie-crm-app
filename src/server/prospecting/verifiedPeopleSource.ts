@@ -230,6 +230,8 @@ interface HostStats {
   rejected: Record<string, number>
   /** The proxy data the search has used so far, as the host reckons it: what the search cost. */
   bytes?: number
+  /** The same by where the host looked, from a host that looks in more than one place (its source router). */
+  bySource?: Record<string, { bytes?: number }>
 }
 
 interface HostPage {
@@ -246,6 +248,16 @@ interface HostCalls {
   cancel?: (id: string) => Promise<unknown>
 }
 
+/** Each place's data from two sets of stats, added or (`sign` -1) the second taken from the first. */
+function sourceBytes(a: HostStats, b: HostStats, sign: 1 | -1): Record<string, { bytes: number }> | undefined {
+  if (!a.bySource && !b.bySource) return undefined
+  const out: Record<string, { bytes: number }> = {}
+  for (const source of new Set([...Object.keys(a.bySource ?? {}), ...Object.keys(b.bySource ?? {})])) {
+    out[source] = { bytes: Math.max(0, (a.bySource?.[source]?.bytes ?? 0) + sign * (b.bySource?.[source]?.bytes ?? 0)) }
+  }
+  return out
+}
+
 function addStats(a: HostStats | null, b: HostStats | null): HostStats | null {
   if (!a || !b) return a ?? b
   const rejected = { ...a.rejected }
@@ -257,6 +269,7 @@ function addStats(a: HostStats | null, b: HostStats | null): HostStats | null {
     candidates: a.candidates + b.candidates,
     rejected,
     bytes: (a.bytes ?? 0) + (b.bytes ?? 0),
+    bySource: sourceBytes(a, b, 1),
   }
 }
 
@@ -272,6 +285,7 @@ function subStats(a: HostStats | null, b: HostStats | null): HostStats | null {
     candidates: Math.max(0, a.candidates - b.candidates),
     rejected,
     bytes: Math.max(0, (a.bytes ?? 0) - (b.bytes ?? 0)),
+    bySource: sourceBytes(a, b, -1),
   }
 }
 
@@ -283,6 +297,7 @@ function statCounts(stats: HostStats | null): Record<string, number> {
     serpSiteIgnored: stats.siteIgnored,
     candidates: stats.candidates,
     ...(stats.bytes ? { hostBytes: stats.bytes } : {}),
+    ...Object.fromEntries(Object.entries(stats.bySource ?? {}).map(([source, s]) => [`bytes.${source}`, s.bytes ?? 0])),
     ...Object.fromEntries(Object.entries(stats.rejected ?? {}).map(([why, n]) => [`rejected: ${why}`, n])),
   }
 }
