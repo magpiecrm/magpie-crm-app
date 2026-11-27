@@ -195,7 +195,25 @@ describe('verifiedPeopleSearch', () => {
     await run({ keyword: 'software' })
     await run({ signals: ['hiring'] })
     await run({ signals: ['warm'] })
-    expect(bodies.map((b) => [b.limit, 'keyword' in b, 'signals' in b])).toEqual([[80, false, false], [80, false, false], [40, false, false]])
+    // The keyword goes to the host too, for its own searches; signals never do.
+    expect(bodies.map((b) => [b.limit, b.keyword, 'signals' in b])).toEqual([[80, 'software', false], [80, undefined, false], [40, undefined, false]])
+  })
+
+  it('keeps someone the host found the keyword on, though it is in nothing that came here', async () => {
+    const c = calls([
+      {
+        found: 3,
+        nextCursor: 3,
+        people: [
+          person({ profileUrl: 'https://x/in/a', name: 'A One', title: 'Founder', keywordFound: true, company: { name: 'Larkspur', slug: 'larkspur', url: null, industry: null, sizeBand: null, employees: null, website: null } }),
+          person({ profileUrl: 'https://x/in/b', name: 'B Two', title: 'Founder', company: { name: 'Larkspur', slug: 'larkspur', url: null, industry: null, sizeBand: null, employees: null, website: null } }),
+          person({ profileUrl: 'https://x/in/c', name: 'C Three', title: 'Founder', company: { name: 'Fintech Works', slug: 'fw', url: null, industry: null, sizeBand: null, employees: null, website: null } }),
+        ],
+      },
+    ])
+    const page = await verifiedPeopleSearch({ titles: ['Founder'], keyword: 'fintech', count: 5 }, {}, deps(c))
+    expect(page.items.map((p) => p.lastName)).toEqual(['One', 'Three'])
+    expect(logSearch).toHaveBeenLastCalledWith(expect.objectContaining({ counts: expect.objectContaining({ noKeyword: 1 }) }))
   })
 
   it('leaves out, before the funnel, people the keyword is in nothing of, and says so when the page is short', async () => {

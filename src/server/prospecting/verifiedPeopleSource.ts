@@ -185,6 +185,8 @@ interface HostPerson {
   titleVerified: boolean
   /** Found on their company's website rather than a profile (the host's sitefounders). */
   fromWebsite?: boolean
+  /** The search's keyword is on what the host read of them: their profile, their job, or their employer's name or industry. */
+  keywordFound?: boolean
   /** Where the host found them, when it says: its routes beyond profiles (website, registry, web). */
   origin?: string
   country: string | null
@@ -548,6 +550,7 @@ export async function verifiedPeopleSearch(
   const sizes = [...new Set((input.companySizes ?? []).flatMap((b) => BUCKET_TO_BANDS[b] ?? []))]
   // Applied here rather than by the host, so more are asked for (only ever a ceiling).
   const matchesKeyword = keywordFilter(input.keyword)
+  const keyword = matchesKeyword ? (input.keyword ?? '').trim().slice(0, 60) : ''
   const askedPerShown = matchesKeyword || input.signals?.some((k) => k === 'hiring' || k === 'funding') ? ASKED_PER_SHOWN_FILTERED : ASKED_PER_SHOWN
   const body = () => {
     // Inside one company, or the batch of companies this round searches (Warm).
@@ -555,6 +558,9 @@ export async function verifiedPeopleSearch(
     return {
       titles,
       locations: input.country?.trim() ? [input.country.trim()] : [],
+      // The host puts it in its own searches, so it finds people the keyword fits rather than everyone with the title
+      // (one that doesn't take a keyword yet ignores it, and the filter below does all the work, as before).
+      ...(keyword ? { keyword } : {}),
       // Inside companies: the host names each in the query and keeps only those whose live
       // employer is one of them (by name or company page), so their industry, size and website don't apply.
       ...(inside
@@ -643,7 +649,8 @@ export async function verifiedPeopleSearch(
       for (const row of page.people) {
         if (!row?.profileUrl || seen.has(row.profileUrl)) continue
         seen.add(row.profileUrl)
-        if (matchesKeyword && !matchesKeyword(row)) {
+        // Kept where the host found the keyword on what it read of them (their profile's own words, which never come here), or where it's in what did come.
+        if (matchesKeyword && !row.keywordFound && !matchesKeyword(row)) {
           noKeyword++
           continue
         }
