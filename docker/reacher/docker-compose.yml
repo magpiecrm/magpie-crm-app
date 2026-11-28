@@ -10,7 +10,7 @@
 #
 # Verification needs outbound port 25. On a network that blocks it, or to get
 # a better IP reputation, route checks through SOCKS5 proxies set in
-# Settings → Prospecting (see docs/proxies.md).
+# Settings → Email verification (see docs/proxies.md).
 services:
   reacher:
     image: reacherhq/backend:v0.11.7

@@ -67,7 +67,7 @@ that:
 (This configuration was tested: SMTP through the proxy works, other ports
 and wrong passwords are refused, and the verification server's checks go through it.)
 
-Then in **Settings → Email verification → Verification proxies** add the server's IP,
+Then, under **Proxies** in **Settings → Email verification**, add the server's IP,
 port `1080` and the same username/password, save, and run **Test
 verification**. Proxies saved there are stored encrypted; `REACHER_PROXIES`
 (a JSON array of `{host, port, username, password, label}`) is the env-var
@@ -139,7 +139,7 @@ checks gentle and stops using one that gets listed.
 
 - Per IP: 20 checks a minute; Microsoft 6 and Google 10 a minute (they
   throttle hardest); and a daily ceiling, 1,500 by default, set under
-  **Daily checks per IP** in Settings → Email verification.
+  **Daily checks per IP** in Settings → Email verification → Limits.
 - Per company, across all IPs: up to 12 checks in any 3 minutes (a first
   Reveal there can take 7: the catch-all test plus 6 guesses), about 4 a
   minute after that. Saves wait for a slot; a Reveal waits up to 90 seconds.
@@ -165,8 +165,8 @@ checks gentle and stops using one that gets listed.
   Some companies refuse whole hosting providers, so IPs at two different
   providers reach more of them. When every IP has been refused, Reveals there
   stop without spending more checks.
-- The health panel checks each IP and the FROM domain every 6 hours and on
-  "Check now"; the proxy table shows today's checks and each IP's status.
+- **IP and domain health** checks each IP and the FROM domain every 6 hours and
+  on **Check now**; **Checks by IP** shows today's checks and each IP's status.
 
 Counts are kept in memory, so a restart resets them.
 

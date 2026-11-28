@@ -6,7 +6,7 @@
 #   sudo ALLOW_FROM=<verification server IP> PROXY_USER=verify PROXY_PASS='<strong password>' \
 #     bash setup-dante.sh
 #
-# Then add the proxy in Settings → Prospecting (host = this server's IP,
+# Then add the proxy in Settings → Email verification (host = this server's IP,
 # port 1080, same username/password) and run "Test verification".
 #
 # Several IPs on one server (e.g. OVH Additional IPs, already added to the
@@ -116,7 +116,7 @@ if [[ -z "$EXTERNAL_IPS" ]]; then
   sleep 1
   systemctl is-active --quiet danted && echo "==> Dante is running on port $PORT" || { echo "Dante failed to start; see: journalctl -u danted" >&2; exit 1; }
   echo
-  echo "Done. In Settings → Prospecting add: host ${PUBLIC_IP:-<this server IP>}, port $PORT, user $PROXY_USER."
+  echo "Done. In Settings → Email verification add: host ${PUBLIC_IP:-<this server IP>}, port $PORT, user $PROXY_USER."
   echo "Next: set this IP's reverse DNS (PTR) to a hostname you control (see docs/proxies.md)."
   exit 0
 fi
