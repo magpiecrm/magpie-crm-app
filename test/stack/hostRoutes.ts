@@ -5,7 +5,7 @@
 
 import type { Zone } from './dns'
 import type { Overrides } from './host'
-import { COMPANIES, PEOPLE, REGISTER_PAGE, REGISTER_PERSON, REGISTER_TITLE, companyById, companyByDomain, companyBySlug, personBySlug, profileUrl, verdict, type FakeCompany, type FakePerson } from './fixtures'
+import { COMPANIES, PEOPLE, REGISTER_PAGE, REGISTER_PERSON, REGISTER_TITLE, WEB_PAGE_PERSON, companyById, companyByDomain, companyBySlug, personBySlug, profileUrl, verdict, type FakeCompany, type FakePerson } from './fixtures'
 
 export interface Ctx {
   zone: Zone
@@ -118,7 +118,22 @@ const registerPerson = () => {
   }
 }
 
-const searches = new Map<string, Array<ReturnType<typeof hostPerson> | ReturnType<typeof registerPerson>>>()
+/** The person the host's web title route finds (sources/webTitleRoute.ts in the cloud): named on a press page, which is his link. */
+const webPagePerson = () => {
+  const c = companyById(WEB_PAGE_PERSON.companyId)!
+  return {
+    profileUrl: `${WEB_PAGE_PERSON.page}#${WEB_PAGE_PERSON.first}-${WEB_PAGE_PERSON.last}`.toLowerCase(),
+    name: `${WEB_PAGE_PERSON.first} ${WEB_PAGE_PERSON.last}`,
+    title: WEB_PAGE_PERSON.title,
+    titleVerified: false,
+    fromWebsite: true,
+    origin: 'web',
+    country: COUNTRY_NAMES[c.country],
+    company: { name: c.name, slug: null, url: null, industry: null, sizeBand: null, employees: null, website: `https://www.${c.domain}` },
+  }
+}
+
+const searches = new Map<string, Array<ReturnType<typeof hostPerson> | ReturnType<typeof registerPerson> | ReturnType<typeof webPagePerson>>>()
 
 // ── AI (copilot/providers/anthropic.ts; copilot/managedAi.ts) ───────────────
 
@@ -515,7 +530,9 @@ export const routes: Route[] = [
       const id = `srch_${crypto.randomUUID()}`
       // An owner's title in the UK is one the registers answer too.
       const onRegister = titles.includes(REGISTER_TITLE) && (!locations.length || locations.some((l) => countryMatches('GB', l))) && !slugs.length && !names.length
-      searches.set(id, [...found.map(hostPerson), ...(onRegister ? [registerPerson()] : [])])
+      // A title with no company filter is one the web's own pages answer too.
+      const onAPage = titles.includes(WEB_PAGE_PERSON.title) && !slugs.length && !names.length
+      searches.set(id, [...found.map(hostPerson), ...(onRegister ? [registerPerson()] : []), ...(onAPage ? [webPagePerson()] : [])])
       return json({ id })
     },
   },

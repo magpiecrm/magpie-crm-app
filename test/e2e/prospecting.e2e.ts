@@ -12,7 +12,7 @@ import { join } from 'path'
 import type { Browser, Locator, Page } from '@playwright/test'
 import { expect, test, watch } from './fixtures'
 import { unique } from './helpers'
-import { PEOPLE, REGISTER_PAGE, REGISTER_PERSON, REGISTER_TITLE, companyById, realAddress, verdict, type FakePerson } from '../stack/fixtures'
+import { PEOPLE, REGISTER_PAGE, REGISTER_PERSON, REGISTER_TITLE, WEB_PAGE_PERSON, companyById, realAddress, verdict, type FakePerson } from '../stack/fixtures'
 import { readState, stackDir } from '../stack/state'
 import { createViewOnlyToken } from '../../src/server/signInLink'
 import { VIEW_ONLY_REFUSED_EVENT } from '../../src/viewOnly'
@@ -559,6 +559,44 @@ test.describe('P7 people from a company register', () => {
     await page.getByRole('combobox', { name: 'Found by value' }).click()
     await page.getByRole('listbox', { name: 'Found by value' }).getByRole('option', { name: 'Company register', exact: true }).click()
     await expect(page.getByRole('main').getByRole('cell', { name: REGISTER_PERSON.address, exact: true })).toBeVisible()
+    expect(problems()).toEqual([])
+  })
+})
+
+test.describe('P8 people a web page names', () => {
+  test('a job title shows someone a press page names, with that page as his link; saved, he is found by a web page', async ({ page, problems, host }) => {
+    test.setTimeout(4 * 60_000)
+    const who = `${WEB_PAGE_PERSON.first} ${WEB_PAGE_PERSON.last}`
+    await page.goto('/collection/prospect-search')
+    await page.waitForLoadState('networkidle')
+    const form = page.locator('form').first()
+    const titles = form.getByRole('textbox', { name: 'Job titles' })
+    await titles.fill(WEB_PAGE_PERSON.title)
+    await titles.press('Enter')
+    await untilSearched(page, () => form.getByRole('button', { name: 'Search people' }).click())
+
+    const row = resultRows(page).filter({ hasText: who })
+    await expect(row).toHaveCount(1)
+    await expect(row.locator('td').nth(2)).toContainText(WEB_PAGE_PERSON.title)
+    await expect(row.locator('td').nth(4)).toContainText(companyById(WEB_PAGE_PERSON.companyId)!.name)
+    const link = row.getByRole('link').first()
+    await expect(link).toHaveAttribute('href', new RegExp(`^${WEB_PAGE_PERSON.page.replace(/[.]/g, '\\.')}#`))
+    await expect(link).toHaveAttribute('title', 'The page that names them')
+
+    await row.getByRole('checkbox').check()
+    const { dialog } = await saveToNewList(page, 1, 'P8 web page')
+    await expect(dialog.getByText(/Saved|Already a contact, added to list/).first()).toBeVisible({ timeout: 120_000 })
+    await dialog.getByRole('button', { name: 'Done' }).click()
+    const sent = (await host.log('/v1/pool/contribute')).flatMap((c) => c.body?.people ?? [])
+    expect(sent.some((p: { email?: string }) => p.email === WEB_PAGE_PERSON.address)).toBe(false)
+
+    await page.goto('/marketing/contacts')
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('button', { name: 'Add a filter' }).click()
+    await page.getByRole('menuitem', { name: 'Found by' }).click()
+    await page.getByRole('combobox', { name: 'Found by value' }).click()
+    await page.getByRole('listbox', { name: 'Found by value' }).getByRole('option', { name: 'Web page', exact: true }).click()
+    await expect(page.getByRole('main').getByRole('cell', { name: WEB_PAGE_PERSON.address, exact: true })).toBeVisible()
     expect(problems()).toEqual([])
   })
 })
