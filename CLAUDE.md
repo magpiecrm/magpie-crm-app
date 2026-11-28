@@ -68,7 +68,10 @@ key), with the app's actions as tools.
     it their notice; nothing imported, guessed or signed-up is ever sent, nor
     anyone found on their company's website (`fromWebsite`, a host's verified
     search can add these for founder-type titles at small companies, contact
-    source `website`), and
+    source `website`) or named by a company register (`origin: 'registry'`,
+    where the host's registry route is on: owners and directors from
+    Companies House and US registers, with the register's page as their
+    link and contact source `registry`), and
     a copy that isn't hosted or isn't contributing sends nothing. Those saved
     earlier are offered later from the contact record, so only while it still
     matches the hash of what search saved (`search_hash`); nothing else that

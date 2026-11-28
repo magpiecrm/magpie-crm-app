@@ -143,7 +143,7 @@ const EMAIL_STATUS_LABELS: Record<string, string> = {
   risky: 'Risky',
   unverified: 'Unverified',
 }
-const SOURCE_LABELS: Record<string, string> = { socialfetch: 'Prospect search', shared: 'Shared database' }
+const SOURCE_LABELS: Record<string, string> = { socialfetch: 'Prospect search', shared: 'Shared database', website: 'Company website', registry: 'Company register', web_page: 'Web page' }
 
 const titled = (value: string) => value.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 

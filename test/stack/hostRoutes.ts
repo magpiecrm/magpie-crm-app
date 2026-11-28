@@ -5,7 +5,7 @@
 
 import type { Zone } from './dns'
 import type { Overrides } from './host'
-import { COMPANIES, PEOPLE, companyById, companyByDomain, companyBySlug, personBySlug, profileUrl, verdict, type FakeCompany, type FakePerson } from './fixtures'
+import { COMPANIES, PEOPLE, REGISTER_PAGE, REGISTER_PERSON, REGISTER_TITLE, companyById, companyByDomain, companyBySlug, personBySlug, profileUrl, verdict, type FakeCompany, type FakePerson } from './fixtures'
 
 export interface Ctx {
   zone: Zone
@@ -103,7 +103,22 @@ const hostPerson = (p: FakePerson) => {
   }
 }
 
-const searches = new Map<string, FakePerson[]>()
+/** The person the host's registry route finds (sources/registryRoute.ts in the cloud): no profile, the register's page as her link. */
+const registerPerson = () => {
+  const c = companyById(REGISTER_PERSON.companyId)!
+  return {
+    profileUrl: `${REGISTER_PAGE}#${REGISTER_PERSON.first}-${REGISTER_PERSON.last}`.toLowerCase(),
+    name: `${REGISTER_PERSON.first} ${REGISTER_PERSON.last}`,
+    title: REGISTER_PERSON.role,
+    titleVerified: false,
+    fromWebsite: true,
+    origin: 'registry',
+    country: COUNTRY_NAMES[c.country],
+    company: { name: c.name, slug: null, url: REGISTER_PAGE, industry: c.industry, sizeBand: sizeBand(c.headcount), employees: null, website: `https://www.${c.domain}` },
+  }
+}
+
+const searches = new Map<string, Array<ReturnType<typeof hostPerson> | ReturnType<typeof registerPerson>>>()
 
 // ── AI (copilot/providers/anthropic.ts; copilot/managedAi.ts) ───────────────
 
@@ -498,7 +513,9 @@ export const routes: Route[] = [
         )
       }).slice(0, body?.limit ?? 200)
       const id = `srch_${crypto.randomUUID()}`
-      searches.set(id, found)
+      // An owner's title in the UK is one the registers answer too.
+      const onRegister = titles.includes(REGISTER_TITLE) && (!locations.length || locations.some((l) => countryMatches('GB', l))) && !slugs.length && !names.length
+      searches.set(id, [...found.map(hostPerson), ...(onRegister ? [registerPerson()] : [])])
       return json({ id })
     },
   },
@@ -515,7 +532,7 @@ export const routes: Route[] = [
       const limit = Number(url.searchParams.get('limit') ?? 50)
       const page = found.slice(cursor, cursor + limit)
       const next = cursor + limit < found.length ? cursor + limit : null
-      return json({ status: 'done', found: found.length, next_cursor: next, people: page.map(hostPerson), stats: { searches: 1, engineErrors: 0, siteIgnored: 0, candidates: found.length, rejected: {} } })
+      return json({ status: 'done', found: found.length, next_cursor: next, people: page, stats: { searches: 1, engineErrors: 0, siteIgnored: 0, candidates: found.length, rejected: {} } })
     },
   },
   {

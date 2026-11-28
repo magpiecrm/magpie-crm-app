@@ -14,8 +14,8 @@ import type { FinderDeps, FindResult } from './emailFinder'
 import { findEmailCounted } from './findEmailCounted'
 import { recordFinderStats } from './finderStats'
 import { isPacing } from './proxyRouter'
-import { emailHash, hashesFor, isSuppressed, profileHash } from './suppression'
-import { bucketTop, handsOver, originOf, ProfileUnconfirmed, type CompanySource, type EmailStatus, type LookupOutcome, type PeopleSource, type PersonResult } from './types'
+import { emailHash, hashesFor, isSuppressed, personHash } from './suppression'
+import { bucketTop, handsOver, originOf, ProfileUnconfirmed, type CompanySource, type EmailStatus, type LookupOutcome, type PeopleSource, type PersonResult, contactSourceOf } from './types'
 import { recordLookup, recordUsage } from '../usage'
 import { noteSearchLookup } from './searchLog'
 import { remaining } from '../allowance'
@@ -252,7 +252,7 @@ async function processPerson(
 
   deps.db.setContactProspectFields(found.email, {
     // `shared`: the email came from the host's shared database, so this contact is never contributed back to it.
-    source: held ? 'shared' : person.fromWebsite ? 'website' : person.source,
+    source: held ? 'shared' : contactSourceOf(person),
     email_status: found.status,
     notice_status: 'pending',
     ...profile,
@@ -261,8 +261,8 @@ async function processPerson(
   })
   deps.db.addDisclosure({
     contact_hash: emailHash(found.email),
-    profile_hash: profileHash(person.profileUrl),
-    sources: [person.fromWebsite ? 'website' : person.source],
+    profile_hash: personHash(person.profileUrl),
+    sources: [contactSourceOf(person)],
     event: 'saved',
     notice_status: 'pending',
   })

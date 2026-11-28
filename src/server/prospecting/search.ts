@@ -23,7 +23,7 @@ import { placesFor, type PlacesPlan } from './searchPlaces'
 import type { VerifiedFunnel } from './verifiedPeopleSource'
 import { companyKey, cursorIsNoTitle, fitsTitles, inHeadcountBuckets, meterCredits, onlySmallCompanies, sameCompanyName, searchesForTitles, slugFromCompanyUrl } from './socialfetch'
 import { classifySeniority } from './seniority'
-import { emailHash, hashesFor, isSuppressed, profileHash } from './suppression'
+import { emailHash, hashesFor, isSuppressed, personHash } from './suppression'
 
 export async function searchCompanies(filters: CompanyFilters): Promise<Page<CompanyResult>> {
   const { demoMode, demoCompanySearch } = await import('./demoMask')
@@ -209,7 +209,7 @@ function markPreviouslySeen(items: PersonResult[], db: Db): number {
   let contactsByHash: Map<string, (typeof db.data.contacts)[number]> | null = null
   let saved = 0
   items.forEach((p, i) => {
-    const hash = profileHash(p.profileUrl)
+    const hash = personHash(p.profileUrl)
     if (!hash) return
     const contactHash = savedAs.get(hash)
     if (contactHash) {
@@ -1263,7 +1263,7 @@ async function processBatch(
       // Not those every address was rejected for by an older way of guessing, when today's tries
       // other addresses, or their company has since been given a domain by hand.
       const stillOut = (p: PersonResult) => {
-        const entry = remembered.get(profileHash(p.profileUrl) ?? '')
+        const entry = remembered.get(personHash(p.profileUrl) ?? '')
         if (!entry) return false
         if (entry.outcome !== 'rejected') return true
         const userDomain = p.companyRef ? db.getProspectCompany(p.companyRef) : null
@@ -1791,7 +1791,7 @@ async function verifiedFunnel(
   const tally = emptyTally()
   const positionKey = searchPositionKey(input)
   const shownHashes = shownFor(positionKey, !fromStart)
-  const hashOf = (p: PersonResult) => profileHash(p.profileUrl) ?? p.profileUrl
+  const hashOf = (p: PersonResult) => personHash(p.profileUrl) ?? p.profileUrl
   const saved = !input.cursor && !fromStart ? db.getSearchPosition(positionKey) : null
   const titleCount = new Set((input.titles ?? []).map((t) => t.trim()).filter(Boolean)).size
   // Where this search starts: a page's cursor, or where the last one stopped.
@@ -2080,7 +2080,7 @@ async function searchPeopleUnmasked(
   let cursor = filters.cursor ?? saved ?? undefined
   // Carrying on (Load more, or where the last search stopped): nobody it already showed is shown again.
   const shownHashes = shownFor(positionKey, Boolean(cursor))
-  const hashOf = (p: PersonResult) => profileHash(p.profileUrl) ?? p.profileUrl
+  const hashOf = (p: PersonResult) => personHash(p.profileUrl) ?? p.profileUrl
   let nextCursor: string | null = null
   let reportedTotal: number | null = null
   let searches = 0

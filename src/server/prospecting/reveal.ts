@@ -12,8 +12,8 @@ import { domainForPerson, type DomainSource } from './companies'
 import type { FinderDeps } from './emailFinder'
 import { findEmailCounted } from './findEmailCounted'
 import { recordFinderStats } from './finderStats'
-import { emailHash, hashesFor, isSuppressed, profileHash } from './suppression'
-import { bucketTop, handsOver, originOf, type CompanySource, type EmailStatus, type PersonResult } from './types'
+import { emailHash, hashesFor, isSuppressed, personHash } from './suppression'
+import { bucketTop, handsOver, originOf, type CompanySource, type EmailStatus, type PersonResult, contactSourceOf } from './types'
 import { recordLookup, recordUsage } from '../usage'
 import { noteSearchLookup } from './searchLog'
 import { requireAllowance } from '../allowance'
@@ -89,8 +89,8 @@ export async function revealEmail(person: PersonResult, deps: RevealDeps): Promi
     if (isSuppressed(hashesFor({ email: held.email }), suppressed)) return unavailable
     deps.db.addDisclosure({
       contact_hash: emailHash(held.email),
-      profile_hash: profileHash(person.profileUrl),
-      sources: [person.fromWebsite ? 'website' : person.source],
+      profile_hash: personHash(person.profileUrl),
+      sources: [contactSourceOf(person)],
       event: 'revealed',
       notice_status: null,
     })
@@ -115,7 +115,7 @@ export async function revealEmail(person: PersonResult, deps: RevealDeps): Promi
 
   const headcount = person.companyRef ? deps.db.getProspectCompany(person.companyRef)?.headcount : null
   // A retry after greylisting checks only the format the mail server asked us to try again.
-  const retryKey = profileHash(person.profileUrl)
+  const retryKey = personHash(person.profileUrl)
   for (const [key, held] of greylistRetries) if (Date.now() - held.at > GREYLIST_KEPT_MS) greylistRetries.delete(key)
   const retry = retryKey ? greylistRetries.get(retryKey) : undefined
   const retrying = retry && retry.domain === domain ? retry : undefined
@@ -185,8 +185,8 @@ export async function revealEmail(person: PersonResult, deps: RevealDeps): Promi
 
   deps.db.addDisclosure({
     contact_hash: emailHash(found.email),
-    profile_hash: profileHash(person.profileUrl),
-    sources: [person.fromWebsite ? 'website' : person.source],
+    profile_hash: personHash(person.profileUrl),
+    sources: [contactSourceOf(person)],
     event: 'revealed',
     notice_status: null,
   })

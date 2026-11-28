@@ -636,7 +636,9 @@ export async function verifiedPeopleSearch(
     let status = !earlier || earlier.running ? 'running' : 'done'
     let outOfTime = false
     roundFound = 0
-    // Wait for the end of the batch: they only take the room those with a live profile leave.
+    // People read off a company's website wait for the end of the batch: they only take the room those with a
+    // live profile leave. Not those a register names, who come in the order the host sent them: the host's
+    // router started that route because it expected more of it.
     const fromWebsite: PersonResult[] = []
     stop = 'time limit'
     /** Counts what the host has done so far, and sorts out who's new. */
@@ -655,7 +657,7 @@ export async function verifiedPeopleSearch(
           continue
         }
         const person = mapPerson(row, searchId)
-        ;(person.fromWebsite ? fromWebsite : fresh).push(person)
+        ;(person.fromWebsite && person.origin !== 'registry' ? fromWebsite : fresh).push(person)
         if (person.fromWebsite) websiteFound++
         foundBy[originOf(person)] = (foundBy[originOf(person)] ?? 0) + 1
       }

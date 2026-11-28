@@ -136,6 +136,14 @@ describe('verifiedPeopleSearch', () => {
       )
     })
 
+    it("someone a register names doesn't wait behind the profiles as website people do", async () => {
+      const reg = person({ profileUrl: 'https://register.example/company/1#a-reg', name: 'A reg', titleVerified: false, origin: 'registry' })
+      const c = calls([{ found: 4, nextCursor: 4, people: [site('web1'), reg, profile('one'), profile('two')] }])
+      const page = await verifiedPeopleSearch({ titles: ['Founder'], count: 2 }, {}, deps(c))
+      // A page of two: the register's person and the first profile, in the host's order; the website person had no room left.
+      expect(page.items.map((p) => p.lastName)).toEqual(['reg', 'one'])
+    })
+
     it('still come through when the search runs out of time', async () => {
       let t = 0
       const c = { start: async () => ({ id: 's1' }), poll: async () => ({ status: 'running', found: 1, nextCursor: 1, people: [site('web1')] }), cancel: async () => {} }

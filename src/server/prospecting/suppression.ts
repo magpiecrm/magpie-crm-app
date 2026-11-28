@@ -15,7 +15,7 @@
 
 import { emailHash, hashesFor, nameDomainHash, type SuppressionHash } from './suppressionHash'
 
-export { emailHash, hashesFor, normaliseDomain, profileHash, type SuppressionHash } from './suppressionHash'
+export { emailHash, hashesFor, normaliseDomain, personHash, profileHash, type SuppressionHash } from './suppressionHash'
 
 export function isSuppressed(hashes: SuppressionHash[], suppressed: Set<string>): boolean {
   return hashes.some((h) => suppressed.has(h.hash))
