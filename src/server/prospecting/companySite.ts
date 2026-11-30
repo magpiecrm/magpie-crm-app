@@ -45,8 +45,17 @@ const TRAILING = new Set(['uk', 'international', 'global', 'group', 'consulting'
 const ADDED = ['uk', 'ltd', 'group', 'hq', 'global', 'online', 'co']
 /** Or puts in front: "Frozen Garden" -> thefrozengarden.com. */
 const PREFIXED = ['the', 'weare', 'get', 'hello', 'team', 'try', 'go', 'my']
-const TWO_LEVEL_TLD = /\.(co|org|ac|ltd|plc|net|com|gov)\.[a-z]{2}$/
+const TWO_LEVEL_TLD = /\.(co|org|ac|ltd|plc|net|com|gov|nhs)\.[a-z]{2}$/
 const LEGAL_FORM = /[\s,.]+(ltd|limited|llp|llc|plc|inc|incorporated|corp|corporation|gmbh|kg|ag|bv|pty|srl)\.?$/i
+
+/** The health service's own sites for everyone, which name every trust and hospital without being theirs. */
+const NHS_WIDE = /^(www\.)?((england|jobs|digital|111|nhsbsa)\.)?nhs\.uk$|(^|\.)service\.nhs\.uk$|^(www\.)?nhs\.(scot|wales)$|(^|\.)nhsinform\.scot$/
+/** An NHS body's own domain: only they are given one (leedsth.nhs.uk, nhslothian.scot). */
+const NHS_DOMAIN = /\.nhs\.(uk|scot|wales)$|^(www\.)?nhs[a-z]{3,}\.(scot|wales|org\.uk|co\.uk)$/
+/** Words that say what kind of NHS body it is, not which. */
+const NHS_KIND = new Set(['nhs', 'trust', 'foundation', 'ft', 'board', 'health', 'hospital', 'hospitals', 'university'])
+/** First words too many organisations share for a domain that starts with one to mean anything. */
+const SHARED_FIRST = new Set(['royal', 'north', 'south', 'east', 'west', 'northern', 'southern', 'eastern', 'western', 'central', 'national', 'first', 'united', 'university', 'general', 'great', 'saint', 'global', 'british', 'american', 'international', 'health', 'healthcare', 'medical', 'hospital', 'clinic', 'private', 'premier', 'advanced', 'community', 'county', 'city'])
 
 const squash = (s: string) => s.replace(/[^a-z0-9]/g, '')
 
@@ -129,11 +138,39 @@ function namesCompany(r: WebResult, name: string): boolean {
 }
 
 /**
+ * A branch of a group, on the group's site: "Ramsay West Midlands" on
+ * ramsayhealth.co.uk. The domain has to start with the name's first word and
+ * the page has to say every word of the name, which a namesake's rarely does.
+ */
+function branchOf(r: WebResult, host: string, name: string): boolean {
+  const words = companyKey(plainName(name)).split(' ').filter(Boolean)
+  if (words.length < 2 || words[0].length < 5 || SHARED_FIRST.has(words[0]) || !labelOf(host).startsWith(words[0])) return false
+  const said = new Set(companyKey(`${r.title} ${r.description}`).split(' '))
+  return words.every((w) => said.has(w))
+}
+
+/**
+ * An NHS body on its own NHS domain, which nobody else can have: the page
+ * names it in full (Leeds Teaching Hospitals NHS Trust on leedsth.nhs.uk),
+ * or it goes by its initials and the domain carries them ("BHRUT (NHS)" on
+ * bhrhospitals.nhs.uk, "GGC&C NHS Trust" on nhsggc.scot).
+ */
+function nhsBody(r: WebResult, host: string, name: string): boolean {
+  if (!/\bnhs\b/i.test(name) || !NHS_DOMAIN.test(host)) return false
+  if (namesCompany(r, name)) return true
+  const own = companyKey(name.replace(/[()]/g, ' ')).split(' ').filter((w) => w.length >= 3 && !NHS_KIND.has(w))
+  const label = labelOf(host).replace(/^nhs/, '')
+  return own.length === 1 && own[0].length <= 6 && (label.includes(own[0]) || label.startsWith(own[0].slice(0, 3)))
+}
+
+/**
  * The result whose domain is plainly the company's own: the closest fit to
  * its name, and the first of those. A loose fit needs the page to name the
  * company too, so that "Tinderbox Research" isn't given another Tinderbox's
  * site. A one-word name is shared by more companies than any other, so its
- * site has to be one of the first two results.
+ * site has to be one of the first two results. Failing all that, one of the
+ * first two results can be a group's site for its branch, or an NHS body's
+ * own domain.
  */
 export function siteFromResults(name: string, results: WebResult[]): string | null {
   const oneWord = !companyKey(plainName(name)).includes(' ')
@@ -144,7 +181,12 @@ export function siteFromResults(name: string, results: WebResult[]): string | nu
     const how = fit(host, name)
     if (how > (found?.fit ?? 0) && (how > LOOSE || namesCompany(r, name))) found = { domain: siteDomain(host), fit: how }
   }
-  return found?.domain ?? null
+  if (found) return found.domain
+  for (const r of results.slice(0, 2)) {
+    const host = ownSite(r)
+    if (host && (branchOf(r, host, name) || nhsBody(r, host, name))) return siteDomain(host)
+  }
+  return null
 }
 
 /** The LinkedIn company page among the results, when one names the company: its page name, or null. */
@@ -164,7 +206,7 @@ export function companyPageFromResults(name: string, results: WebResult[]): stri
 /** A result's host, unless it's a directory, a registry or a social network. */
 function ownSite(r: WebResult): string | null {
   const host = domainFromWebsite(r.url)
-  return host && !NOT_THEIR_SITE.some((s) => host === s || host.endsWith(`.${s}`)) ? host : null
+  return host && !NHS_WIDE.test(host) && !NOT_THEIR_SITE.some((s) => host === s || host.endsWith(`.${s}`)) ? host : null
 }
 
 /**
