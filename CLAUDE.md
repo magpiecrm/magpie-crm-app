@@ -188,6 +188,14 @@ key), with the app's actions as tools.
     ports 587/465 on public addresses. Inboxes connected before this are
     checked once by the scheduler (`checkEarlierInboxes`). Microsoft 365
     isn't supported (password logins).
+  - `team.ts` — teammates where the host runs sign-in (`PASSWORD_LOGIN=off`).
+    Getting in takes the person in the workspace's organisation at the host
+    and their email as a user here (`signInLink.ts` refuses anyone else), so
+    an invite asks the host (`/v1/team/*`) and then adds the user, and gives
+    back a link for whoever invited them to send; nothing is emailed. This
+    copy's users are the list and hold to the host's limit. A removal is
+    done here first, then the host is told. A host without `/v1/team` keeps
+    the "managed by your hosting provider" notice.
   - `functions/` — `createServerFn` endpoints split by domain (`prospects`,
     `contacts`, `lists`, `campaigns`, `copilot`, and others). They are
     re-exported from `functions/index.ts`. Add new endpoints to the matching

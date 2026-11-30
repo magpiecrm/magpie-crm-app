@@ -5,7 +5,8 @@ import { readState } from '../stack/state'
 test.use({ storageState: { cookies: [], origins: [] } })
 
 test('a wrong password is refused and the right one opens the workspace', async ({ page, problems }) => {
-  const { login } = readState()
+  const { login, signIn } = readState()
+  test.skip(signIn === 'link', 'passwords are off on this stack')
   await page.goto('/login')
   await page.locator('#email-input').fill(login.email)
   await page.locator('#password-input').fill('not-the-password')

@@ -8,6 +8,7 @@
 //   bun test/stack/up.ts --no-build      use dist/ as it is, even if the source is newer
 //   bun test/stack/up.ts --keep          keep the last run's data instead of starting empty
 //   TEST_STACK_PORT=4800 bun test/stack/up.ts   a second stack beside the first
+//   bun test/stack/up.ts --host-sign-in  hosted, with passwords off and sign-in by the host's link
 //
 // It runs until stopped (Ctrl-C), then stops everything it started.
 //
@@ -30,7 +31,7 @@ import { join, resolve } from 'path'
 import { basePort, stackDir, type StackState } from './state'
 
 const args = new Set(process.argv.slice(2))
-const known = ['--self-hosted', '--no-build', '--keep']
+const known = ['--self-hosted', '--host-sign-in', '--no-build', '--keep']
 const unknown = [...args].filter((a) => !known.includes(a))
 if (unknown.length) {
   console.error(`Unknown option ${unknown.join(' ')}. Options: ${known.join(' ')}`)
@@ -41,6 +42,8 @@ const root = resolve(import.meta.dir, '../..')
 const port = basePort()
 const ports = { app: port, host: port + 1, dns: port + 53, smtp: port + 25, mailWeb: port + 80, inboxSmtp: port + 26, imap: port + 43, inboxApi: port + 81 }
 const mode: StackState['mode'] = args.has('--self-hosted') ? 'self-hosted' : 'hosted'
+// As a copy on MagpieCRM Cloud signs people in: no passwords, a link from the host (the journeys make their own).
+const signIn: StackState['signIn'] = mode === 'hosted' && args.has('--host-sign-in') ? 'link' : 'password'
 const dir = stackDir(port)
 const containers = { sent: `magpie-test-sent-${port}`, inboxes: `magpie-test-inboxes-${port}` }
 const MAILPIT = 'axllent/mailpit:v1.31.3'
@@ -205,6 +208,7 @@ const appEnv: Record<string, string> = {
         EMAIL_PROVIDER: 'smtp',
         SMTP_USER: 'test',
         SMTP_PASS: secret(),
+        ...(signIn === 'link' ? { PASSWORD_LOGIN: 'off' } : {}),
       }
     : {
         // A self-hoster's own keys. The copilot's model APIs can't be stood in for (their addresses are
@@ -222,6 +226,7 @@ const state: StackState = {
   login,
   mail: { smtpPort: ports.smtp, webUrl: `http://127.0.0.1:${ports.mailWeb}`, imapPort: ports.imap, inboxSmtpPort: ports.inboxSmtp, inboxApiPort: ports.inboxApi },
   mode,
+  signIn,
   dir,
   dbPath,
   startedAt: new Date().toISOString(),

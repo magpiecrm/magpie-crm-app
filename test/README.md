@@ -36,6 +36,9 @@ nothing, so click anything.
   each start (`--keep` keeps them). Never print the login; read it from there.
 - `--self-hosted` runs it as a self-hoster's copy instead (own keys, no host;
   the copilot is off because its model APIs can't be stood in for).
+- `--host-sign-in` (hosted) turns passwords off, as on MagpieCRM Cloud, where
+  the host signs people in. The journeys sign in by a link they make
+  themselves; the invite-by-link journey (ST6) runs only there.
 - `--no-build` reuses `dist/`. Without it, the stack builds first.
 
 ### The made-up world

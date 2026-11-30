@@ -55,6 +55,41 @@ export const createUserFn = createServerFn({ method: 'POST' })
     }
   })
 
+/** Whether people can be invited here where the host runs sign-in, and how many the workspace may have. */
+export const teamInvitesFn = createServerFn({ method: 'GET' }).handler(async () => {
+  try {
+    const { requireAuth } = await import('../auth.server')
+    await requireAuth()
+  } catch (e) {
+    return { available: false, max: 0 }
+  }
+  const { teamInvites } = await import('../team')
+  return teamInvites()
+})
+
+/**
+ * Invites someone where the host runs sign-in (team.ts): they're added at the
+ * host and here, and the link they sign in at comes back for whoever invited
+ * them to send.
+ */
+export const inviteUserFn = createServerFn({ method: 'POST' })
+  .inputValidator((d: { email: string }) => z.object({ email: z.string().max(254) }).parse(d))
+  .handler(async ({ data }): Promise<{ success: true; link: string } | { success: false; error: string }> => {
+    try {
+      const { requireAuth } = await import('../auth.server')
+      await requireAuth()
+    } catch (e) {
+      return { success: false, error: 'Unauthorized' }
+    }
+    try {
+      const { inviteTeammate } = await import('../team')
+      const { link } = await inviteTeammate(data.email)
+      return { success: true, link }
+    } catch (e: any) {
+      return { success: false, error: e.message || "They couldn't be added" }
+    }
+  })
+
 export const deleteUserFn = createServerFn({ method: 'POST' })
   .inputValidator((d: { email: string }) => d)
   .handler(async ({ data }) => {
@@ -78,6 +113,12 @@ export const deleteUserFn = createServerFn({ method: 'POST' })
     try {
       const { db } = await import('../db')
       db.deleteUser(email)
+      // Where the host runs sign-in, it's told too. They're out of this copy either way.
+      const { env } = await import('../env')
+      if (!env.signIn.passwordLogin()) {
+        const { removeFromHost } = await import('../team')
+        await removeFromHost(email)
+      }
       return { success: true }
     } catch (e: any) {
       return { success: false, error: e.message || 'Failed to delete user' }

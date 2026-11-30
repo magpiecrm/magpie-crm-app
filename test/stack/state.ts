@@ -25,6 +25,8 @@ export interface StackState {
   }
   /** Hosted (as a customer's copy runs) or self-hosted (own keys). */
   mode: 'hosted' | 'self-hosted'
+  /** 'link': passwords are off and the host signs people in, as on MagpieCRM Cloud (`--host-sign-in`). */
+  signIn: 'password' | 'link'
   dir: string
   dbPath: string
   startedAt: string

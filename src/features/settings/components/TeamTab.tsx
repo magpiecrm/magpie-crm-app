@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, RefreshCw, Trash2 } from 'lucide-react'
-import { checkAuthFn, createUserFn, deleteUserFn, getUsersFn, signInOptionsFn } from '../../../server/functions'
+import { checkAuthFn, createUserFn, deleteUserFn, getUsersFn, inviteUserFn, signInOptionsFn, teamInvitesFn } from '../../../server/functions'
 import { queryKeys } from '../../../queryKeys'
 import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
+import { CopyBlock } from '../../../components/ui/CopyBlock'
 import { Field, FieldGrid, INPUT_CLASS } from '../../../components/ui/Field'
 import { Notice } from '../../../components/ui/Notice'
 import { ChangePasswordForm } from './ChangePasswordForm'
@@ -19,6 +20,9 @@ export function TeamTab() {
   const { data: account } = useQuery({ queryKey: queryKeys.account(), queryFn: () => checkAuthFn(), staleTime: 5 * 60_000 })
   // False when PASSWORD_LOGIN=off: the hosting provider runs sign-in. Unknown until loaded, so neither version shows and then swaps.
   const { data: signIn } = useQuery({ queryKey: queryKeys.settings.signInOptions(), queryFn: () => signInOptionsFn(), staleTime: Infinity })
+  // Where the host runs sign-in: whether it lets people be invited from here, and how many (server/team.ts).
+  const hosted = signIn ? !signIn.passwordLogin : false
+  const { data: invites } = useQuery({ queryKey: queryKeys.settings.teamInvites(), queryFn: () => teamInvitesFn(), enabled: hosted, staleTime: 5 * 60_000 })
   const users: any[] = (team.data?.success && team.data.users) || []
   const currentUserEmail = account?.isAuthenticated ? account.email : null
   const loadError = team.error ? team.error.message || 'Failed to load users' : team.data && !team.data.success ? team.data.error || 'Failed to load users' : null
@@ -27,6 +31,10 @@ export function TeamTab() {
   const [newUserEmail, setNewUserEmail] = useState('')
   const [newUserPassword, setNewUserPassword] = useState('')
   const [isAddingUser, setIsAddingUser] = useState(false)
+  const [inviteEmail, setInviteEmail] = useState('')
+  const [isInviting, setIsInviting] = useState(false)
+  /** The person just invited and where they sign in, shown until the page is left. */
+  const [invited, setInvited] = useState<{ email: string; link: string } | null>(null)
 
   const fetchUsers = () => queryClient.invalidateQueries({ queryKey: queryKeys.settings.team() })
 
@@ -58,12 +66,35 @@ export function TeamTab() {
     }
   }
 
+  const handleInvite = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const email = inviteEmail.trim()
+    if (!email) return
+    setIsInviting(true)
+    setUserError(null)
+    try {
+      const res = await inviteUserFn({ data: { email } })
+      if (res.success) {
+        setInviteEmail('')
+        setInvited({ email: email.toLowerCase(), link: res.link })
+        await fetchUsers()
+      } else {
+        setUserError(res.error)
+      }
+    } catch (e: any) {
+      setUserError(e.message || "They couldn't be added")
+    } finally {
+      setIsInviting(false)
+    }
+  }
+
   const handleDeleteUser = async (email: string) => {
     if (!(await confirmDialog({ title: `Remove ${email}?`, message: "They won't be able to sign in to this workspace any more.", confirmLabel: 'Remove', tone: 'danger' }))) return
     setUserError(null)
     try {
       const res = await deleteUserFn({ data: { email } })
       if (res.success) {
+        if (invited?.email === email.toLowerCase()) setInvited(null)
         await fetchUsers()
         showUserSuccess('Removed.')
       } else {
@@ -80,7 +111,14 @@ export function TeamTab() {
       {(userError || loadError) && <Notice level="error">{userError || loadError}</Notice>}
 
       <SettingsPanel>
-        <SettingsBlock title="People" description="Everyone here has full access to this workspace.">
+        <SettingsBlock
+          title="People"
+          description={
+            invites?.available && users.length > 0
+              ? `Everyone here has full access to this workspace. ${users.length} of ${invites.max} people.`
+              : 'Everyone here has full access to this workspace.'
+          }
+        >
           {team.isLoading ? (
             <SettingsEmpty>
               <RefreshCw className="mr-2 inline h-4 w-4 animate-spin text-accent" />
@@ -125,7 +163,43 @@ export function TeamTab() {
           )}
         </SettingsBlock>
 
-        {!signIn ? null : !signIn.passwordLogin ? (
+        {!signIn || (hosted && !invites) ? null : hosted && invites?.available ? (
+          <SettingsBlock title="Invite someone" description="They sign in with their own email address, at the link you send them.">
+            {invited && (
+              <div className="mb-4 flex flex-col gap-2">
+                <Notice level="success">
+                  {invited.email} can sign in now. Send them this link: nothing is emailed to them from here.
+                </Notice>
+                <CopyBlock inline wrap value={invited.link} label={`Sign-in link for ${invited.email}`} copyLabel="Copy link" />
+              </div>
+            )}
+            {users.length >= invites.max ? (
+              <Notice>This workspace can have up to {invites.max} people. Remove someone to invite another.</Notice>
+            ) : (
+              <form onSubmit={handleInvite} className="flex flex-col gap-3">
+                <FieldGrid>
+                  <Field label="Email">
+                    <input
+                      type="email"
+                      required
+                      maxLength={254}
+                      value={inviteEmail}
+                      onChange={(e) => setInviteEmail(e.target.value)}
+                      placeholder="name@yourcompany.com"
+                      disabled={isInviting}
+                      className={INPUT_CLASS}
+                    />
+                  </Field>
+                </FieldGrid>
+                <SettingsActions>
+                  <Button type="submit" isLoading={isInviting} leftIcon={<Plus className="h-4 w-4" />}>
+                    Invite
+                  </Button>
+                </SettingsActions>
+              </form>
+            )}
+          </SettingsBlock>
+        ) : hosted ? (
           <SettingsBlock title="Sign-in">
             <Notice>Sign-in is run by your hosting provider, so passwords and new people are managed there, not here.</Notice>
           </SettingsBlock>

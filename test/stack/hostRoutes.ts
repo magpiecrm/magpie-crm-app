@@ -314,6 +314,15 @@ export const routes: Route[] = [
   { method: 'POST', path: '/v1/pool/membership', handle: ({ body }) => json({ contributing: !!body?.contribute }) },
   { method: 'POST', path: '/v1/pool/contribute', handle: ({ body }) => json({ accepted: (body?.people ?? []).length, full: 0 }) },
 
+  // A workspace's people (server/team.ts): up to three, anyone can be added, and the link is the stand-in's own.
+  { method: 'GET', path: '/v1/team', handle: () => json({ available: true, max: 3 }) },
+  {
+    method: 'POST',
+    path: '/v1/team/members',
+    handle: ({ body }) => (/@refused\.test$/.test(body?.email ?? '') ? json({ error: "That email address can't be added." }, 403) : json({ link: 'https://app.magpie.test/login?org=org_standin' })),
+  },
+  { method: 'DELETE', path: /^\/v1\/team\/members\/([^/]+)$/, handle: () => new Response(null, { status: 204 }) },
+
   // Web search (prospecting/webSearch.ts): a company's website when its name is asked for.
   {
     method: 'POST',

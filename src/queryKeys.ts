@@ -107,6 +107,7 @@ export const queryKeys = {
     warmupStanding: () => ['settings', 'warmup', 'standing'] as const,
     placementTest: (id: string) => ['settings', 'warmup', 'placement-test', id] as const,
     team: () => ['settings', 'team'] as const,
+    teamInvites: () => ['settings', 'team', 'invites'] as const,
     signInOptions: () => ['settings', 'signInOptions'] as const,
     apiKeys: () => ['settings', 'apiKeys'] as const,
     mcpKeys: () => ['settings', 'mcpKeys'] as const,
