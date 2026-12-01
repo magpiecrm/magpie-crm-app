@@ -61,7 +61,7 @@ export const teamInvitesFn = createServerFn({ method: 'GET' }).handler(async () 
     const { requireAuth } = await import('../auth.server')
     await requireAuth()
   } catch (e) {
-    return { available: false, max: 0 }
+    return { available: false, max: 0 } as import('../team').TeamInvites
   }
   const { teamInvites } = await import('../team')
   return teamInvites()
@@ -112,10 +112,16 @@ export const deleteUserFn = createServerFn({ method: 'POST' })
 
     try {
       const { db } = await import('../db')
+      const { env } = await import('../env')
+      const hosted = !env.signIn.passwordLogin()
+      // The owner signs in at the host and pays for the workspace: removed here, they couldn't get back in by themselves.
+      if (hosted) {
+        const { isOwner } = await import('../team')
+        if (await isOwner(email)) return { success: false, error: "The workspace's owner can't be removed." }
+      }
       db.deleteUser(email)
       // Where the host runs sign-in, it's told too. They're out of this copy either way.
-      const { env } = await import('../env')
-      if (!env.signIn.passwordLogin()) {
+      if (hosted) {
         const { removeFromHost } = await import('../team')
         await removeFromHost(email)
       }

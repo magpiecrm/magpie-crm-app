@@ -138,6 +138,10 @@ function fake(schema: any, key = ''): unknown {
   }
 }
 
+/** The workspace's people (server/team.ts): the stack's own login is its owner, and everyone signs in at one link. */
+const OWNER_EMAIL = 'tester@magpie.test'
+const TEAM_LINK = 'https://app.magpie.test/login?org=org_standin'
+
 const EMAIL_BODY =
   'Hi there, teams your size usually lose a few hours a week chasing the same updates by hand. We take that off your plate so the people doing the work can get on with it. Would a short call next week be useful?'
 
@@ -315,11 +319,11 @@ export const routes: Route[] = [
   { method: 'POST', path: '/v1/pool/contribute', handle: ({ body }) => json({ accepted: (body?.people ?? []).length, full: 0 }) },
 
   // A workspace's people (server/team.ts): up to three, anyone can be added, and the link is the stand-in's own.
-  { method: 'GET', path: '/v1/team', handle: () => json({ available: true, max: 3 }) },
+  { method: 'GET', path: '/v1/team', handle: () => json({ available: true, max: 3, owner: OWNER_EMAIL, link: TEAM_LINK }) },
   {
     method: 'POST',
     path: '/v1/team/members',
-    handle: ({ body }) => (/@refused\.test$/.test(body?.email ?? '') ? json({ error: "That email address can't be added." }, 403) : json({ link: 'https://app.magpie.test/login?org=org_standin' })),
+    handle: ({ body }) => (/@refused\.test$/.test(body?.email ?? '') ? json({ error: "That email address can't be added." }, 403) : json({ link: TEAM_LINK })),
   },
   { method: 'DELETE', path: /^\/v1\/team\/members\/([^/]+)$/, handle: () => new Response(null, { status: 204 }) },
 

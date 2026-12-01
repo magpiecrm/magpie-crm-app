@@ -12,7 +12,7 @@ import { ChangePasswordForm } from './ChangePasswordForm'
 import { SettingsActions, SettingsBlock, SettingsEmpty, SettingsList, SettingsPanel, SettingsRow } from './SettingsBlock'
 import { confirmDialog } from '../../../components/ui/confirm'
 
-/** Settings → Team and login: who can sign in, and your own password. */
+/** Settings → Team and login: who can sign in, and (where passwords are used) your own. */
 export function TeamTab() {
   const queryClient = useQueryClient()
   // Cached with the settings menu's status, so a page opened before shows at once instead of loading again.
@@ -33,8 +33,10 @@ export function TeamTab() {
   const [isAddingUser, setIsAddingUser] = useState(false)
   const [inviteEmail, setInviteEmail] = useState('')
   const [isInviting, setIsInviting] = useState(false)
-  /** The person just invited and where they sign in, shown until the page is left. */
+  /** The person just invited, named until the page is left. `link` is for a host that only gives it at an invite. */
   const [invited, setInvited] = useState<{ email: string; link: string } | null>(null)
+  /** Where everyone here signs in: kept on the page, since nothing is emailed and it has to be sent by hand. */
+  const signInLink = invites?.link ?? invited?.link
 
   const fetchUsers = () => queryClient.invalidateQueries({ queryKey: queryKeys.settings.team() })
 
@@ -80,6 +82,8 @@ export function TeamTab() {
         await fetchUsers()
       } else {
         setUserError(res.error)
+        // Refused for the limit or as already here means this page was behind: show who's here now.
+        await fetchUsers()
       }
     } catch (e: any) {
       setUserError(e.message || "They couldn't be added")
@@ -130,7 +134,9 @@ export function TeamTab() {
             <SettingsList>
               {users.map((user) => {
                 const isSelf = currentUserEmail?.toLowerCase() === user.email.toLowerCase()
-                const locked = isSelf || users.length <= 1
+                // The host's owner signs in and pays there: removed here, they couldn't get back in by themselves.
+                const isOwner = Boolean(invites?.owner) && invites?.owner === user.email.toLowerCase()
+                const locked = isSelf || isOwner || users.length <= 1
                 return (
                   <SettingsRow
                     key={user.email}
@@ -141,7 +147,14 @@ export function TeamTab() {
                     }
                     title={user.email}
                     detail={isSelf ? "That's you, so you can't remove yourself here." : undefined}
-                    badge={isSelf ? <Badge>You</Badge> : undefined}
+                    badge={
+                      isSelf || isOwner ? (
+                        <span className="flex items-center gap-1.5">
+                          {isOwner && <Badge>Owner</Badge>}
+                          {isSelf && <Badge>You</Badge>}
+                        </span>
+                      ) : undefined
+                    }
                     // Removing isn't offered at all where it can't be done, rather than shown greyed out.
                     actions={
                       !locked && (
@@ -166,11 +179,10 @@ export function TeamTab() {
         {!signIn || (hosted && !invites) ? null : hosted && invites?.available ? (
           <SettingsBlock title="Invite someone" description="They sign in with their own email address, at the link you send them.">
             {invited && (
-              <div className="mb-4 flex flex-col gap-2">
+              <div className="mb-4">
                 <Notice level="success">
-                  {invited.email} can sign in now. Send them this link: nothing is emailed to them from here.
+                  <span className="[overflow-wrap:anywhere]">{invited.email} can sign in now. Send them the sign-in link below: nothing is emailed to them from here.</span>
                 </Notice>
-                <CopyBlock inline wrap value={invited.link} label={`Sign-in link for ${invited.email}`} copyLabel="Copy link" />
               </div>
             )}
             {users.length >= invites.max ? (
@@ -197,6 +209,11 @@ export function TeamTab() {
                   </Button>
                 </SettingsActions>
               </form>
+            )}
+            {signInLink && (
+              <div className="mt-4">
+                <CopyBlock inline wrap value={signInLink} label="Sign-in link, the same for everyone here" copyLabel="Copy link" />
+              </div>
             )}
           </SettingsBlock>
         ) : hosted ? (

@@ -49,7 +49,12 @@ test('a teammate is invited by link where the host runs sign-in, up to the limit
   await main.getByPlaceholder('name@yourcompany.com').fill(one)
   await main.getByRole('button', { name: 'Invite' }).click()
   await expect(main.getByText(`${one} can sign in now`)).toBeVisible()
-  await expect(main.getByLabel(`Sign-in link for ${one}`)).toHaveText('https://app.magpie.test/login?org=org_standin')
+  // The link stays on the page, so it can be sent again later.
+  const link = main.getByLabel('Sign-in link, the same for everyone here')
+  await expect(link).toHaveText('https://app.magpie.test/login?org=org_standin')
+  await page.reload()
+  await expect(link).toHaveText('https://app.magpie.test/login?org=org_standin')
+  await expect(main.getByText('Owner', { exact: true })).toBeVisible()
   await expect(main.getByText('2 of 3 people')).toBeVisible()
 
   // At the limit the form gives way to saying so.

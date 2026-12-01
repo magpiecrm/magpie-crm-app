@@ -111,7 +111,7 @@ and the line here with the fix.
 - **ST3 Overview and usage** — hunt. Counts on Overview match what the journeys did; with an allowance set, the meters show it and going over refuses with a clear message.
 - **ST4 Plan and billing** — hunt (hosted). The plan from the stand-in shows; add-ons offered.
 - **ST5 Warmup** — hunt (hosted). A sender with a ready domain and connected inbox can switch warmup on after agreeing; one that isn't ready says why.
-- **ST6 API keys and team** — hunt; the invite by link auto [`settings`] on a stack started with `--host-sign-in`. Make and revoke a key; add someone with a password. Where the host runs sign-in (MagpieCRM Cloud), invite someone by email instead: the link to send them shows, they're listed, the count rises, and at the workspace's limit the form gives way to saying so; someone the host refuses isn't added. Removing a person signs them out everywhere: their open browser goes to the sign-in page at its next click, and the host is told.
+- **ST6 API keys and team** — hunt; the invite by link auto [`settings`] on a stack started with `--host-sign-in`. Make and revoke a key; add someone with a password. Where the host runs sign-in (MagpieCRM Cloud), invite someone by email instead: the sign-in link to send them shows and stays on the page after a reload, they're listed, the count rises, and at the workspace's limit the form gives way to saying so (two invites at the same moment don't get past it); someone the host refuses isn't added. The host's owner is marked Owner and can't be removed by anyone. Removing a person signs them out everywhere: their open browser goes to the sign-in page at its next click, and the host is told.
 
 ## Dev copy only (real)
 

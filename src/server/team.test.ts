@@ -8,7 +8,7 @@ process.env.DATABASE_PATH = join(dir, 'db.json')
 process.env.PASSWORD_LOGIN = 'off'
 
 const { db, hashPassword } = await import('./db')
-const { inviteTeammate, removeFromHost, teamInvites } = await import('./team')
+const { inviteTeammate, isOwner, removeFromHost, teamInvites } = await import('./team')
 
 afterAll(() => {
   rmSync(dir, { recursive: true, force: true })
@@ -19,11 +19,12 @@ afterAll(() => {
 const LINK = 'https://app.host.test/login?org=org_1'
 
 /** The host's team service: what it was asked, and what it answers. */
-function fakeHost(over: { max?: number; available?: boolean; add?: { status: number; json: any }; remove?: number | Error } = {}) {
+function fakeHost(over: { max?: number; available?: boolean; owner?: string; link?: string; slow?: boolean; add?: { status: number; json: any }; remove?: number | Error } = {}) {
   const calls: string[] = []
   const host = async (method: string, path: string, body?: any) => {
     calls.push(`${method} ${path}${body ? ` ${body.email}` : ''}`)
-    if (method === 'GET') return { status: 200, json: { available: over.available ?? true, max: over.max ?? 3 } }
+    if (method === 'GET') return { status: 200, json: { available: over.available ?? true, max: over.max ?? 3, ...(over.owner ? { owner: over.owner } : {}), ...(over.link ? { link: over.link } : {}) } }
+    if (method === 'POST' && over.slow) await new Promise((r) => setTimeout(r, 20))
     if (method === 'POST') return over.add ?? { status: 200, json: { link: LINK } }
     if (over.remove instanceof Error) throw over.remove
     return { status: over.remove ?? 204, json: null }
@@ -92,6 +93,32 @@ describe('inviting a teammate', () => {
     await expect(inviteTeammate('kit@acme.test', fake)).rejects.toThrow(/up to 2 people/)
     expect(emails()).toEqual(['owner@acme.test', 'sam@acme.test'])
     expect(fake.calls.filter((c) => c.startsWith('POST'))).toEqual(['POST /members sam@acme.test'])
+  })
+})
+
+describe('two invites at the same moment', () => {
+  it('still hold to the limit: the second waits for the first', async () => {
+    const fake = fakeHost({ max: 2, slow: true })
+    const both = await Promise.allSettled([inviteTeammate('sam@acme.test', fake), inviteTeammate('kit@acme.test', fake)])
+    expect(both.map((r) => r.status)).toEqual(['fulfilled', 'rejected'])
+    expect(emails()).toEqual(['owner@acme.test', 'sam@acme.test'])
+    // A refusal doesn't hold up whoever is invited next.
+    db.deleteUser('sam@acme.test')
+    expect(await inviteTeammate('kit@acme.test', fake)).toEqual({ link: LINK })
+  })
+})
+
+describe("the workspace's owner and its sign-in link", () => {
+  it('come from the host, where it says', async () => {
+    expect(await teamInvites(fakeHost({ owner: ' Owner@Acme.test ', link: LINK }))).toEqual({ available: true, max: 3, owner: 'owner@acme.test', link: LINK })
+    expect(await isOwner('OWNER@acme.test', fakeHost({ owner: 'owner@acme.test' }))).toBe(true)
+    expect(await isOwner('sam@acme.test', fakeHost({ owner: 'owner@acme.test' }))).toBe(false)
+  })
+
+  it('has no owner where the host names none, or passwords are used', async () => {
+    expect(await isOwner('owner@acme.test', fakeHost())).toBe(false)
+    process.env.PASSWORD_LOGIN = 'on'
+    expect(await isOwner('owner@acme.test', fakeHost({ owner: 'owner@acme.test' }))).toBe(false)
   })
 })
 
