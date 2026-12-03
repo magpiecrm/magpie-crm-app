@@ -32,9 +32,9 @@ const FUNDING_MAX_AGE_DAYS = 365
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 const MONTH_LABEL = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+export const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 const TWO_LEVEL_TLD = /\.(co|org|ac|ltd|plc|net|com|gov)\.[a-z]{2}$/
-const siteDomain = (host: string) => host.split('.').slice(TWO_LEVEL_TLD.test(host) ? -3 : -2).join('.')
+export const siteDomain = (host: string) => host.split('.').slice(TWO_LEVEL_TLD.test(host) ? -3 : -2).join('.')
 const hostOf = (url: string) => {
   try {
     return new URL(url).hostname.toLowerCase().replace(/^www\./, '')
@@ -45,7 +45,7 @@ const hostOf = (url: string) => {
 const fromLinkedIn = (host: string) => host === 'linkedin.com' || host.endsWith('.linkedin.com')
 
 /** The company's name run together, for matching a page name or a slug: "Acme Widgets Ltd" -> "acmewidgets". */
-const nameKey = (c: SignalCompany) => squash(companyKey(plainName(c.name)))
+export const nameKey = (c: SignalCompany) => squash(companyKey(plainName(c.name)))
 
 /**
  * A name other companies share or that's just a word: one word, short, or a

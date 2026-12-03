@@ -25,6 +25,7 @@ import { isUnknownRecipient, type OutboundMessage } from '../providers/types'
 import { withSmtpReply } from '../providers/smtp'
 import type { MailboxSendingView } from '../../features/sequences/types'
 import { imapConnect, isZohoHost, type Connect, type MailboxLogin } from './imap'
+import { isPrivateAddress } from '../publicAddress'
 
 const DEFAULT_DAILY_CAP = 40
 export const MAX_DAILY_CAP = 150
@@ -64,16 +65,7 @@ export function smtpServerFor(imapHost: string): { host: string; port: number } 
   return null
 }
 
-/** Whether an address is one that isn't on the internet (this machine, a private network, link-local, multicast). */
-export function isPrivateAddress(ip: string): boolean {
-  const v4 = ip.toLowerCase().startsWith('::ffff:') ? ip.slice(7) : ip
-  if (isIP(v4) === 4) {
-    const [a, b] = v4.split('.').map(Number)
-    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)
-  }
-  const x = ip.toLowerCase()
-  return x === '::' || x === '::1' || /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || x.startsWith('ff')
-}
+export { isPrivateAddress }
 
 type Resolve = (host: string) => Promise<string[]>
 const resolveAll: Resolve = async (host) => (await lookup(host, { all: true })).map((r) => r.address)
