@@ -41,7 +41,10 @@ key), with the app's actions as tools.
     holds the search hits a page didn't use for 1h, so the next page or
     top-up doesn't pay for another request (who a verified search's batch
     finds in the few minutes it goes on after the time limit cut it short
-    is held the same way: `verifiedPeopleSource.ts` `createCutShortBatches`), and `searchRuns.ts` holds a
+    is held the same way: `verifiedPeopleSource.ts` `createCutShortBatches`,
+    and so is who one with Hiring or Funding found whose employer was still
+    being checked when its page ended, for the next page, which shows those
+    that pass: `search.ts` `holdWaiting`), and `searchRuns.ts` holds a
     search while it runs, and for 1h if it finished with nobody there, so
     asking again joins it rather than running and charging a second one.
     The AI's persona drafts and suggested searches run in `aiRuns.ts` the

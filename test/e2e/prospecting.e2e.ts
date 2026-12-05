@@ -355,6 +355,33 @@ test.describe('P4 search by signals', () => {
     expect(names(await shown(page))).toEqual(names(software))
     expect(problems()).toEqual([])
   })
+
+  test("people whose employer is still being checked for hiring aren't shown or charged for yet, and Load more shows them once it's known", async ({ page, problems, host }) => {
+    test.setTimeout(8 * 60_000)
+    const atHiring = vps.filter(hiring)
+    // One hiring company's check doesn't finish while the first page runs.
+    const slow = companyById(atHiring[0].companyId)!
+    const atSlow = atHiring.filter((p) => p.companyId === slow.id)
+    await host.control({ signalsPending: [slow.domain] })
+    try {
+      await searchPeople(page, { titles: ['VP Sales'], signals: ['Hiring'], includeContacts: true })
+      expect(names(await shown(page))).toEqual(names(atHiring.filter((p) => p.companyId !== slow.id)))
+      const n = atSlow.length
+      await expect(page.getByText(`Still checking ${n === 1 ? "1 person's employer" : `${n} people's employers`} for hiring: Load more shows`)).toBeVisible()
+
+      // The host has it now: the next page shows them, with the badge, and nobody twice.
+      await host.control({ signalsPending: [] })
+      await untilSearched(page, () => page.getByRole('button', { name: 'Load more' }).click())
+      const both = await shown(page)
+      expect(new Set(both.map(name)).size, 'nobody is shown twice').toBe(both.length)
+      expect(names(both)).toEqual(expect.arrayContaining(names(atHiring)))
+      expect(both).toHaveLength(atHiring.length)
+      for (const p of atSlow) await expect(rowOf(page, p).getByText('Hiring', { exact: true })).toBeVisible()
+    } finally {
+      await host.control({ signalsPending: [] })
+    }
+    expect(problems()).toEqual([])
+  })
 })
 
 test.describe('P2 reveal an email', () => {

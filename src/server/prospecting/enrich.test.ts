@@ -125,7 +125,7 @@ vi.mock('../usage', async (original) => {
   return { ...actual, recordUsage: (...args: any[]) => (recordUsage(...args), actual.recordUsage(...args)) }
 })
 
-const { searchPeople, searchCompanies } = await import('./search')
+const { searchPeople, searchCompanies, forgetWaitingForSignals } = await import('./search')
 const { forgetCompanyGuesses } = await import('./companies')
 const { forgetWarmIndex } = await import('./warmAccounts')
 const { hashesFor, emailHash, profileHash } = await import('./suppression')
@@ -158,6 +158,7 @@ beforeEach(() => {
   keepUpserts = false
   recipients = []
   forgetWarmIndex()
+  forgetWaitingForSignals()
   webSignalAnswers = {}
   companySignalsMock.mockClear()
   catchAllDomains = new Set()
@@ -1987,7 +1988,7 @@ describe('the verified people search, through the funnel', () => {
       expect(res.items.map((p) => p.firstName)).toEqual(['ana', 'ben'])
     })
 
-    it('asks again about employers still being looked up, and leaves out, uncharged, those still not known', async () => {
+    it('asks again about employers still being looked up, and holds, uncharged, those still not known for the next page', async () => {
       const { signalKey } = await import('./signals')
       let asks = 0
       companySignalsMock.mockImplementation(async (companies: Array<{ name: string; domain?: string | null }>) => {
@@ -2003,14 +2004,54 @@ describe('the verified people search, through the funnel', () => {
         expect(res.items.map((p) => p.firstName)).toEqual(['ana'])
         // Asked three times: the third got nowhere, so it stopped there.
         expect(asks).toBe(3)
-        expect(searchLog.at(-1).counts).toMatchObject({ shown: 1, noSignal: 0, signalsNotReady: 1 })
-        // Said as the host's, not the filters': the signals didn't leave Ben out, his employer couldn't be checked.
-        expect(res.warnings).toEqual([
-          "Found 1 of the 25 asked for. 1 person was left out because their employer couldn't be checked for hiring just now: try again in a few minutes. Load more carries on.",
-        ])
+        expect(searchLog.at(-1).counts).toMatchObject({ shown: 1, noSignal: 0, signalsNotReady: 1, prospectCredits: 1 })
+        // Said as the host's, not the filters': the signals didn't leave Ben out, his employer is still being checked.
+        expect(res.warnings).toEqual(["Found 1 of the 25 asked for. Still checking 1 person's employer for hiring: Load more shows them if it passes."])
       } finally {
         companySignalsMock.mockImplementation(async (companies: Array<{ name: string; domain?: string | null }>) => {
           const { signalKey } = await import('./signals')
+          const signals: Record<string, any[]> = {}
+          for (const c of companies) if (webSignalAnswers[signalKey(c)!]) signals[signalKey(c)!] = webSignalAnswers[signalKey(c)!]
+          return { signals, pending: [] as string[] }
+        })
+      }
+    })
+
+    it('shows on the next page someone held for their employer, once it passes, charged only then and only once', async () => {
+      const { signalKey } = await import('./signals')
+      let known = false
+      companySignalsMock.mockImplementation(async (companies: Array<{ name: string; domain?: string | null }>) => {
+        const keys = companies.map((c) => signalKey(c)!)
+        if (!known) return { signals: {}, pending: keys }
+        const signals: Record<string, any[]> = keys.includes('late.example') ? { 'late.example': [hiring] } : {}
+        return { signals, pending: [] as string[] }
+      })
+      try {
+        hostFinds([person('ben', 'https://late.example')])
+        const filters = { titles: ['Founder'], country: 'United States', signals: ['hiring' as const] }
+        const first = await searchPeople({ ...filters, fromStart: true })
+        expect(first.items).toEqual([])
+        expect(searchLog.at(-1).counts).toMatchObject({ shown: 0, noSignal: 0, signalsNotReady: 1, prospectCredits: 0 })
+        expect(first.warnings).toEqual(["Found 0 of the 25 asked for. Still checking 1 person's employer for hiring: Load more shows them if it passes."])
+        expect(first.nextCursor).toBeTruthy()
+
+        // The host has found his employer hiring since, and the next page's own search finds him again.
+        known = true
+        const next = await searchPeople({ ...filters, cursor: first.nextCursor! })
+        expect(next.items.map((p) => [p.firstName, p.signals?.map((s) => s.kind)])).toEqual([['ben', ['hiring']]])
+        // This page's, so how his email lookup ends is put down to it.
+        expect(next.items[0].searchId).toBe(searchLog.at(-1).id)
+        expect(searchLog.at(-1).counts).toMatchObject({ shown: 1, signalsHeldOver: 1, signalsLate: 1, signalsNotReady: 0, prospectCredits: 1 })
+        expect(next.warnings).toEqual([])
+
+        // Nobody's held now: the page after asks about no one.
+        companySignalsMock.mockClear()
+        hostFinds([])
+        const after = await searchPeople({ ...filters, cursor: next.nextCursor ?? first.nextCursor! })
+        expect(after.items).toEqual([])
+        expect(companySignalsMock).not.toHaveBeenCalled()
+      } finally {
+        companySignalsMock.mockImplementation(async (companies: Array<{ name: string; domain?: string | null }>) => {
           const signals: Record<string, any[]> = {}
           for (const c of companies) if (webSignalAnswers[signalKey(c)!]) signals[signalKey(c)!] = webSignalAnswers[signalKey(c)!]
           return { signals, pending: [] as string[] }

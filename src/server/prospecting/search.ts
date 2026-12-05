@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { env } from '../env'
 import { refineFromProfile } from './refine'
 import { bucketOf, PAGE_SIZES, ProfileUnconfirmed, type CompanyFilters, type CompanyResult, type CompanySource, type Page, type PeopleFilters, type PeopleSource, type PersonResult, type Signal, type SignalKind } from './types'
-import { hasSignal, newInRoleSignal, signalKey, withSignals } from './signals'
+import { hasSignal, newInRoleSignal, signalKey, stillChecking, withSignals } from './signals'
 import { companySignals, WEB_SIGNAL_KINDS, type WebSignalKind } from './companySignals'
 import { forgetWarmIndex, warmFor, warmIndex, warmSignal, warmTargets, warmTargetsByName, warmWithoutName, warmWithoutRef } from './warmAccounts'
 import { hasConfirmedFormat, isKnownCatchAll, isKnownNoMail, isKnownSilent, surnameHidden, trustedPattern } from './emailFinder'
@@ -797,6 +797,12 @@ export const NEW_IN_ROLE_NOT_WITH_TITLE = "New in role can't be used with a job 
  * waiting up to SIGNALS_WAIT_MS: it looks up about ten companies an ask, and says the rest are pending.
  */
 const SIGNAL_ASKS = 6
+/**
+ * How often the employers of people still waiting for their signals are asked
+ * about while nothing new comes in, during a page and after it (askWhileHeld):
+ * the host looks up a company or two a time, so asking is what moves it on.
+ */
+const ASK_EVERY_MS = 15_000
 /** Warm companies one round of a verified search goes inside, shared between its job titles (the host takes 25 at most). */
 const WARM_PER_SEARCH = 10
 const MIN_WARM = 3
@@ -813,10 +819,10 @@ function warmRound(companies: Array<{ ref: string; name: string }>, titles: numb
 
 /**
  * The hiring and funding of these people's employers (companySignals.ts), asking again while
- * the host is still looking some up, up to SIGNAL_ASKS, and stopping once an ask gets nowhere
+ * the host is still looking some up, up to `asks` times, and stopping once an ask gets nowhere
  * (it's over its allowance, say). `notReady`: the companies still not known.
  */
-async function employerSignals(people: PersonResult[], kinds: readonly WebSignalKind[]): Promise<{ signals: Record<string, Signal[]>; notReady: Set<string>; companies: number }> {
+async function employerSignals(people: PersonResult[], kinds: readonly WebSignalKind[], asks = SIGNAL_ASKS): Promise<{ signals: Record<string, Signal[]>; notReady: Set<string>; companies: number }> {
   const unique = new Map<string, { name: string; domain: string | null }>()
   for (const p of people) {
     const c = { name: p.company, domain: p.companyDomain }
@@ -825,7 +831,7 @@ async function employerSignals(people: PersonResult[], kinds: readonly WebSignal
   }
   const signals: Record<string, Signal[]> = {}
   let waiting = [...unique.keys()]
-  for (let ask = 0; ask < SIGNAL_ASKS && waiting.length; ask++) {
+  for (let ask = 0; ask < asks && waiting.length; ask++) {
     const pending = new Set<string>()
     // companySignals takes 50 companies at a time.
     for (let i = 0; i < waiting.length; i += 50) {
@@ -1823,30 +1829,54 @@ async function verifiedFunnel(
   let spared = 0
   // Warm companies the rounds have gone inside, and what the Signals filter left out and looked up.
   let warmSearched = plan.companies?.length ?? 0
-  let signalsNotReady = 0
-  let signalCompanies = 0
-  /** Only people whose employer has one of the signals asked for, each given those it has. */
-  const withSignalsAsked = async (people: PersonResult[]): Promise<PersonResult[]> => {
+  // Employers the Signals filter looked up, by key.
+  const signalCompanies = new Set<string>()
+  /**
+   * People whose employer's hiring or funding is still being looked up (companySignals.ts
+   * `pending`): not shown or charged for yet, asked about again with each later batch, or
+   * every ASK_EVERY_MS on their own, and held for the next page if the page ends first.
+   * Those an earlier page held come first, taken once this page starts on them.
+   */
+  let waiting: PersonResult[] | null = null
+  const waitingNow = () => (waiting ??= webKinds.length ? takeWaiting(positionKey) : [])
+  let signalsHeldOver = 0
+  let signalsLate = 0
+  let lastAsked = 0
+  // Everyone through prepare this page (one held from an earlier page may be found again), and who of them had to wait.
+  const prepared = new Set<string>()
+  const waited = new Set<string>()
+  /** Only people whose employer has one of the signals asked for, each given those it has; those not known yet wait. */
+  const withSignalsAsked = async (people: PersonResult[], asks?: number): Promise<PersonResult[]> => {
     let found = warm ? people.map((p) => withSignals(p, [warmFor(warm, { domain: p.companyDomain, ref: p.companyRef }) ?? warmByName.get(p.company.trim().toLowerCase())])) : people
     let notReady = new Set<string>()
+    const keyOf = (p: PersonResult) => signalKey({ name: p.company, domain: p.companyDomain })
     // Those Warm already keeps needn't be looked up.
     const toLookUp = webKinds.length ? found.filter((p) => !hasSignal(p, kinds)) : []
     if (toLookUp.length) {
-      const answer = await employerSignals(toLookUp, webKinds)
+      lastAsked = Date.now()
+      const answer = await employerSignals(toLookUp, webKinds, asks)
       notReady = answer.notReady
-      signalCompanies += answer.companies
+      for (const p of toLookUp) {
+        const key = keyOf(p)
+        if (key) signalCompanies.add(key)
+      }
       found = found.map((p) => {
-        const key = signalKey({ name: p.company, domain: p.companyDomain })
+        const key = keyOf(p)
         return key && answer.signals[key]?.length ? withSignals(p, answer.signals[key]) : p
       })
     }
     const kept = found.filter((p) => hasSignal(p, kinds))
+    for (const p of kept) if (waited.has(hashOf(p))) signalsLate++
+    const still: PersonResult[] = []
     for (const p of found) {
       if (hasSignal(p, kinds)) continue
-      const key = signalKey({ name: p.company, domain: p.companyDomain })
-      if (key && notReady.has(key)) signalsNotReady++
-      else tally.noSignal++
+      const key = keyOf(p)
+      if (key && notReady.has(key)) {
+        still.push(p)
+        waited.add(hashOf(p))
+      } else tally.noSignal++
     }
+    waiting = still
     return kept
   }
   return {
@@ -1864,11 +1894,24 @@ async function verifiedFunnel(
     },
     hidden,
     findableFirst,
+    waiting: () => waitingNow().length,
     async prepare(people) {
       const unseen = people.filter((p) => !shownHashes.has(hashOf(p)))
       repeats += people.length - unseen.length
+      const before = waitingNow()
+      if (before.length && !prepared.size) signalsHeldOver = before.length
+      // Each of them has waited, an earlier page's too.
+      for (const p of before) {
+        prepared.add(hashOf(p))
+        waited.add(hashOf(p))
+      }
+      const fresh = unseen.filter((p) => !prepared.has(hashOf(p)))
+      for (const p of fresh) prepared.add(hashOf(p))
+      // Those waiting are asked about again with a new batch, or on their own once in a while, once.
+      const alone = !fresh.length
+      if (alone && (!before.length || Date.now() - lastAsked < ASK_EVERY_MS)) return []
       // Before anything else is done for them: who's left out here isn't looked into or charged.
-      const wanted = kinds.length ? await withSignalsAsked(unseen) : unseen
+      const wanted = kinds.length ? await withSignalsAsked([...before, ...fresh], alone ? 1 : undefined) : fresh
       const batch = await processBatch(wanted, input.company ?? null, source, db, tally, hideUnverifiable, Boolean(input.includeContacts), undefined, undefined, free, undefined, VERIFIED_AHEAD_MS)
       spared += batch.spared
       return batch.items
@@ -1884,6 +1927,9 @@ async function verifiedFunnel(
       // one an earlier page's cut-short batch filled, which leaves the next where it started.
       const next = !ran ? roundStart : citiesSearched ? (again ?? plan.next) : start
       if (ran || next !== (input.cursor ?? null)) db.setSearchPosition(positionKey, next)
+      // Who's still waiting for their employer's signals is held for the next page, which shows those that pass.
+      const signalsNotReady = waitingNow().length
+      holdWaiting(positionKey, waitingNow(), webKinds)
       const hiddenPeople = items.filter(hidden)
       const shared = items.filter((p) => p.shared && !hidden(p)).length
       const details: string[] = []
@@ -1891,10 +1937,7 @@ async function verifiedFunnel(
       if (tally.remembered > 0) details.push(`${plural(tally.remembered, 'person was', 'people were')} left out because an earlier lookup couldn't verify ${tally.remembered === 1 ? 'their email' : 'their emails'}.`)
       if (tally.inContacts > 0) details.push(`${plural(tally.inContacts, 'person was', 'people were')} left out because they're already in your contacts. Turn on "Include existing contacts" to see them.`)
       if (tally.noSignal > 0) details.push(`${plural(tally.noSignal, 'person was', 'people were')} left out for having none of the signals chosen.`)
-      if (signalsNotReady > 0) {
-        const what = webKinds.map((k) => (k === 'hiring' ? 'hiring' : 'funding')).join(' or ')
-        details.push(`${plural(signalsNotReady, 'person was', 'people were')} left out because ${signalsNotReady === 1 ? 'their employer' : 'their employers'} couldn't be checked for ${what} in time.`)
-      }
+      if (signalsNotReady > 0) details.push(stillChecking(signalsNotReady, webKinds, Boolean(next)))
       if (warmTargetsHere && citiesSearched) {
         const noName = warmWithoutName(warm!)
         details.push(
@@ -1904,7 +1947,9 @@ async function verifiedFunnel(
       return {
         counts: {
           repeats,
-          ...(kinds.length ? { noSignal: tally.noSignal, signalsNotReady, signalCompanies } : {}),
+          ...(kinds.length ? { noSignal: tally.noSignal, signalsNotReady, signalCompanies: signalCompanies.size } : {}),
+          ...(signalsHeldOver ? { signalsHeldOver } : {}),
+          ...(signalsLate ? { signalsLate } : {}),
           ...(warmTargetsHere ? { warmCompanies: citiesSearched ? warmSearched : 0 } : {}),
           inContacts: tally.inContacts,
           noSurname: tally.noSurname,
@@ -2687,6 +2732,86 @@ function keepShown(positionKey: string, hashes: Set<string>) {
   shownBefore.set(positionKey, { at: Date.now(), hashes })
   for (const [key, held] of shownBefore) if (Date.now() - held.at >= SHOWN_TTL_MS) shownBefore.delete(key)
   while (shownBefore.size > MAX_SHOWN_SEARCHES) shownBefore.delete(shownBefore.keys().next().value!)
+}
+
+/**
+ * People a verified search found whose employer's hiring or funding was still
+ * being looked up when its page ended (companySignals.ts `pending`), held for
+ * the next page of a search with the same filters, which shows those that
+ * pass: in memory only, as a cut-short batch's people are
+ * (verifiedPeopleSource.ts), for at most WAITING_TTL_MS, and capped. Nobody
+ * here has been shown or charged for. Their employers are asked about
+ * meanwhile (askWhileHeld), so the host goes on looking them up and the next
+ * page has its answers at once.
+ */
+const WAITING_TTL_MS = 3_600_000
+const MAX_WAITING_SEARCHES = 50
+const MAX_WAITING_PEOPLE = 100
+/** How long the employers of people held are asked about after their page, and how many asks in a row may get nowhere. */
+const ASK_WHILE_HELD_MS = 10 * 60_000
+const MAX_STUCK_ASKS = 3
+interface Waiting {
+  at: number
+  people: PersonResult[]
+  kinds: WebSignalKind[]
+  /** A page took them, or they were let go: asked about no more. */
+  over: boolean
+}
+const waitingBefore = new Map<string, Waiting>()
+
+function letGo(key: string) {
+  const held = waitingBefore.get(key)
+  if (held) held.over = true
+  waitingBefore.delete(key)
+}
+
+/** The people an earlier page of this search left waiting for their employers' signals, now this page's. */
+function takeWaiting(positionKey: string): PersonResult[] {
+  const held = waitingBefore.get(positionKey)
+  letGo(positionKey)
+  return held && Date.now() - held.at < WAITING_TTL_MS ? held.people : []
+}
+
+/** Holds `people` for the next page of this search, in place of any held before, and asks about their employers meanwhile. */
+function holdWaiting(positionKey: string, people: PersonResult[], kinds: WebSignalKind[]) {
+  letGo(positionKey)
+  for (const [key, held] of waitingBefore) if (Date.now() - held.at >= WAITING_TTL_MS) letGo(key)
+  if (!people.length || !kinds.length) return
+  const held: Waiting = { at: Date.now(), people: people.slice(0, MAX_WAITING_PEOPLE), kinds, over: false }
+  waitingBefore.set(positionKey, held)
+  while (waitingBefore.size > MAX_WAITING_SEARCHES) letGo(waitingBefore.keys().next().value!)
+  void askWhileHeld(held).catch(() => {})
+}
+
+/**
+ * Asks about held people's employers every ASK_EVERY_MS until each is known,
+ * a page takes them, ASK_WHILE_HELD_MS has passed, or MAX_STUCK_ASKS asks in
+ * a row got nowhere (the host is over its allowance, say). The answers stay
+ * with the host (or this copy's own cache): nobody is shown from here.
+ */
+async function askWhileHeld(held: Waiting) {
+  const until = Date.now() + ASK_WHILE_HELD_MS
+  let people = held.people
+  let stuck = 0
+  while (people.length && Date.now() < until && stuck < MAX_STUCK_ASKS) {
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, ASK_EVERY_MS)
+      ;(timer as { unref?: () => void }).unref?.()
+    })
+    if (held.over) return
+    const { signals, notReady } = await employerSignals(people, held.kinds, 1)
+    const left = people.filter((p) => {
+      const key = signalKey({ name: p.company, domain: p.companyDomain })
+      return Boolean(key && notReady.has(key) && !signals[key]?.length)
+    })
+    stuck = left.length === people.length ? stuck + 1 : 0
+    people = left
+  }
+}
+
+/** For tests: lets go of everyone held, so nothing is asked about after a test. */
+export function forgetWaitingForSignals() {
+  for (const key of [...waitingBefore.keys()]) letGo(key)
 }
 
 function searchPositionKey(input: PeopleFilters & { company?: { ref: string; name: string } | null }): string {

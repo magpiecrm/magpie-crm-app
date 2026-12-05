@@ -32,6 +32,7 @@ import { env } from '../env'
 import { requireSocialFetchKey } from './settings'
 import { classifySeniority } from './seniority'
 import { logSearch, newSearchId } from './searchLog'
+import { stillChecking } from './signals'
 import type { PlacesPlan } from './searchPlaces'
 import { HEADCOUNT_BUCKETS, type HeadcountBucket, type Page, type PeopleFilters, type PersonResult } from './types'
 
@@ -431,6 +432,12 @@ export interface VerifiedFunnel {
   /** Whose email is likeliest to be found, first, for when there's less room than people. */
   findableFirst(people: PersonResult[]): PersonResult[]
   /**
+   * People whose employers' hiring or funding is still being looked up, an
+   * earlier page's first: `prepare` asks about them again, with no new people
+   * too, and shows those that pass.
+   */
+  waiting?(): number
+  /**
    * The cities this batch of the search takes in its country (searchPlaces.ts),
    * or the companies it searches inside instead (the Warm filter: the
    * workspace's warm companies, a batch at a time).
@@ -569,7 +576,9 @@ export async function verifiedPeopleSearch(
 
   /** Makes `people` ready and adds them to the page, as far as there's room. */
   const take = async (people: PersonResult[]) => {
-    const ready = people.length ? await funnel.prepare(people) : []
+    const ready = people.length || funnel.waiting?.() ? await funnel.prepare(people) : []
+    // One an earlier page left waiting for their employer's signals is this search's now.
+    for (const p of ready) p.searchId = searchId
     // When there's less room than people, those whose email is likeliest to be found take it.
     const shown = ready.filter((p) => !funnel.hidden(p))
     const chosen = new Set(funnel.findableFirst(shown).slice(0, Math.max(0, count - usable())).map((p) => p.profileUrl))
@@ -682,13 +691,19 @@ export async function verifiedPeopleSearch(
     return true
   }
 
-  // What an earlier page of this search left finishing comes first, then this page's own cities.
+  // Who an earlier page of this search left waiting for their employers' signals comes first,
+  // then what it left finishing, then this page's own cities.
+  const heldWaiting = funnel.waiting?.() ?? 0
+  if (heldWaiting) {
+    await take([])
+    if (usable() >= count) stop = 'full'
+  }
   const held = deps.cutShort ?? CUT_SHORT
-  const earlier = funnel.at ? held.take(funnel.at.key(funnel.at.start)) : null
+  const earlier = usable() < count && funnel.at ? held.take(funnel.at.key(funnel.at.start)) : null
   const warnings: string[] = []
   if (earlier) await runRound(earlier)
   if (usable() < count && !(await runRound())) {
-    if (!earlier) return empty([BUSY])
+    if (!earlier && !heldWaiting) return empty([BUSY])
     warnings.push(BUSY)
   }
   while (
@@ -731,14 +746,10 @@ export async function verifiedPeopleSearch(
     const by = [noKeyword ? `the keyword left out ${noKeyword}` : null, noSignal ? `the signals chosen left out ${noSignal}` : null].filter(Boolean).join(' and ')
     // Load more adds to the people already shown: this page's count alone would read as nobody.
     const found = input.cursor ? (shown ? `Found ${shown} more` : 'No more found') : `Found ${shown} of the ${count} asked for`
-    const checked = (input.signals ?? []).filter((k) => k === 'hiring' || k === 'funding').join(' or ') || 'the signals chosen'
     const parts = [by ? `${found}: ${by} of the people found. Fewer filters find more.` : `${found}.`]
-    if (notReady) {
-      parts.push(
-        `${notReady} ${notReady === 1 ? 'person was' : 'people were'} left out because ${notReady === 1 ? 'their employer' : 'their employers'} couldn't be checked for ${checked} just now: try again in a few minutes.`,
-      )
-    }
-    if (kept.nextCursor) parts.push('Load more carries on.')
+    // They're held for the next page, which shows those that pass.
+    if (notReady) parts.push(stillChecking(notReady, input.signals ?? [], Boolean(kept.nextCursor)))
+    else if (kept.nextCursor) parts.push('Load more carries on.')
     warnings.push(parts.join(' '))
   }
   // A Load more that found nobody, with nothing after it: said, rather than the button just going.

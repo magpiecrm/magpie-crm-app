@@ -340,17 +340,24 @@ export const routes: Route[] = [
   {
     method: 'POST',
     path: '/v1/company-signals',
-    handle: ({ body }) => {
+    // /__control {"signalsPending": ["<domain>"]} keeps those companies being looked up, as the host's are while its searches run.
+    handle: ({ body, ctx }) => {
       const signals: Record<string, unknown[]> = {}
+      const pending: string[] = []
+      const stillLooking = (ctx.overrides().signalsPending as string[] | undefined) ?? []
       const kinds: string[] = body?.kinds ?? []
       for (const c of body?.companies ?? []) {
         const known = (c.domain && companyByDomain(c.domain)) || COMPANIES.find((k) => k.name.toLowerCase() === String(c.name).toLowerCase())
+        if (known && stillLooking.includes(known.domain)) {
+          pending.push(c.key)
+          continue
+        }
         const found: unknown[] = []
         if (known?.hiring && kinds.includes('hiring')) found.push({ kind: 'hiring', label: 'Hiring', detail: 'Hiring for 3 roles', at: now(), url: `https://www.${known.domain}/careers`, source: 'web' })
         if (known?.funding && kinds.includes('funding')) found.push({ kind: 'funding', label: 'Raised funding', detail: known.funding, at: now(), url: `https://www.${known.domain}/news`, source: 'web' })
         signals[c.key] = found
       }
-      return json({ signals, pending: [] })
+      return json({ signals, pending })
     },
   },
 

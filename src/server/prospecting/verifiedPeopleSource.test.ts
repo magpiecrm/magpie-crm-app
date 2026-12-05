@@ -250,6 +250,56 @@ describe('verifiedPeopleSearch', () => {
     })
     const at = (name: string, company: string) => person({ profileUrl: `https://x/in/${name}`, name: `A ${name}`, company: { ...person().company, name: company } })
 
+    /**
+     * Holds people whose employers' signals aren't known yet (search.ts verifiedFunnel): `waiting`
+     * at first, each shown once `known` says so, as the funnel's prepare does.
+     */
+    const waitingFunnel = (waiting: PersonResult[], known: () => string[]) => {
+      const asked: number[] = []
+      let still = [...waiting]
+      const f: VerifiedFunnel = {
+        ...funnel(),
+        waiting: () => still.length,
+        prepare: async (people) => {
+          asked.push(people.length)
+          const ready = still.filter((p) => known().includes(p.lastName))
+          still = still.filter((p) => !known().includes(p.lastName))
+          return [...ready, ...people]
+        },
+      }
+      return { f, asked }
+    }
+    const heldPerson = (name: string): PersonResult => ({ firstName: 'A', lastName: name, title: 'Founder', company: 'Held', profileUrl: `https://x/in/${name}`, searchId: 'earlier' }) as PersonResult
+
+    it('asks about people still waiting on polls that bring nobody new, and shows them, as this search', async () => {
+      let pass = false
+      const { f, asked } = waitingFunnel([heldPerson('late')], () => (pass ? ['late'] : []))
+      const c = calls([
+        { found: 1, nextCursor: 1, people: [at('one', 'Good')] },
+        { found: 1, nextCursor: 1, people: [] },
+        { found: 1, nextCursor: 1, people: [] },
+      ])
+      const poll = c.poll
+      let polls = 0
+      c.poll = async () => {
+        // The host has his employer by the third poll.
+        if (++polls === 3) pass = true
+        return poll()
+      }
+      const page = await verifiedPeopleSearch({ titles: ['Founder'], count: 5 }, {}, { ...deps(c), funnel: f })
+      expect(page.items.map((p) => [p.lastName, p.searchId])).toEqual([['one', 'sid'], ['late', 'sid']])
+      // At the start (held from an earlier page), with the first batch, and on each poll after with nobody new.
+      expect(asked).toEqual([0, 1, 0, 0])
+    })
+
+    it('a page starts with who an earlier one left waiting, and keeps them if the host is busy', async () => {
+      const { f } = waitingFunnel([heldPerson('late')], () => ['late'])
+      const busy = { start: async () => null, poll: async () => null } as any
+      const page = await verifiedPeopleSearch({ titles: ['Founder'], count: 5 }, {}, { calls: busy, sleep: async () => {}, now: () => 1_000, funnel: f })
+      expect(page.items.map((p) => p.lastName)).toEqual(['late'])
+      expect(page.warnings).toEqual(['Verified people search is busy right now — try again in a moment.'])
+    })
+
     it('keeps hidden people on the page marked, but they neither fill it nor cost a credit', async () => {
       vi.mocked(recordUsage).mockClear()
       const onPeople = vi.fn()

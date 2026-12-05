@@ -83,3 +83,16 @@ export const hasSignal = (target: { signals?: Signal[] }, kinds: readonly Signal
 /** How strong a set of signals is, for sorting results: warm counts most, as it's the workspace's own. */
 const WEIGHT: Record<SignalKind, number> = { warm: 5, new_in_role: 3, hiring: 3, funding: 3, growing: 2 }
 export const signalScore = (signals: Signal[] | undefined) => (signals ?? []).reduce((n, s) => n + WEIGHT[s.kind], 0)
+
+/**
+ * What a page says of the people whose employers were still being checked for
+ * hiring or funding when it ended: held for the next page (search.ts
+ * verifiedFunnel), which shows those that pass. `loadMore`: whether the page
+ * offers Load more, or the search has to be run again.
+ */
+export function stillChecking(n: number, kinds: readonly SignalKind[], loadMore: boolean): string {
+  const what = kinds.filter((k) => k === 'hiring' || k === 'funding').join(' or ') || 'the signals chosen'
+  const whose = n === 1 ? "1 person's employer" : `${n} people's employers`
+  const then = loadMore ? 'Load more' : 'searching again in a few minutes'
+  return `Still checking ${whose} for ${what}: ${then} shows ${n === 1 ? 'them if it passes' : 'those that pass'}.`
+}
