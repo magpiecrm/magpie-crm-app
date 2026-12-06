@@ -336,6 +336,12 @@ export interface Page<T> {
    * run by its host, where they're the host's business.
    */
   details?: string[]
+  /**
+   * People left waiting for their employers' hiring or funding to be checked,
+   * held for the next page (search.ts verifiedFunnel): so an empty page can say
+   * why rather than that nothing matched.
+   */
+  stillChecking?: number
   /** Paid search requests the page took; people held from an earlier request (searchPool.ts) cost none. Unset means one. */
   requests?: number
   /**

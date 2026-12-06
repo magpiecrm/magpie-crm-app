@@ -32,7 +32,7 @@ import { env } from '../env'
 import { requireSocialFetchKey } from './settings'
 import { classifySeniority } from './seniority'
 import { logSearch, newSearchId } from './searchLog'
-import { stillChecking } from './signals'
+import { HELD_CURSOR, stillChecking } from './signals'
 import type { PlacesPlan } from './searchPlaces'
 import { HEADCOUNT_BUCKETS, type HeadcountBucket, type Page, type PeopleFilters, type PersonResult } from './types'
 
@@ -692,17 +692,18 @@ export async function verifiedPeopleSearch(
   }
 
   // Who an earlier page of this search left waiting for their employers' signals comes first,
-  // then what it left finishing, then this page's own cities.
+  // then what it left finishing, then this page's own cities. A page only for those held
+  // (HELD_CURSOR: the search had no more cities) runs no search of its own.
+  const onlyHeld = input.cursor === HELD_CURSOR
   const heldWaiting = funnel.waiting?.() ?? 0
-  if (heldWaiting) {
-    await take([])
-    if (usable() >= count) stop = 'full'
-  }
+  if (heldWaiting) await take([])
+  if (usable() >= count) stop = 'full'
+  else if (onlyHeld) stop = 'done'
   const held = deps.cutShort ?? CUT_SHORT
   const earlier = usable() < count && funnel.at ? held.take(funnel.at.key(funnel.at.start)) : null
   const warnings: string[] = []
   if (earlier) await runRound(earlier)
-  if (usable() < count && !(await runRound())) {
+  if (!onlyHeld && usable() < count && !(await runRound())) {
     if (!earlier && !heldWaiting) return empty([BUSY])
     warnings.push(BUSY)
   }
@@ -776,7 +777,7 @@ export async function verifiedPeopleSearch(
 
   // A prospect credit for each person shown, as for any other search.
   const { recordUsage } = await import('../usage')
-  recordUsage({ searches: 1, prospects: shown, prospectCredits: shown, searchShown: shown, searchHits: found, ...kept.usage })
+  recordUsage({ searches: onlyHeld ? 0 : 1, prospects: shown, prospectCredits: shown, searchShown: shown, searchHits: found, ...kept.usage })
 
   return {
     items,
@@ -784,7 +785,8 @@ export async function verifiedPeopleSearch(
     reportedTotal: found,
     warnings,
     details,
-    requests: 1,
+    ...(notReady ? { stillChecking: notReady } : {}),
+    requests: onlyHeld ? 0 : 1,
     refined: [],
     resumed: kept.resumed,
   }

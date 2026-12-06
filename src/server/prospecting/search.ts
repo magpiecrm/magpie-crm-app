@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { env } from '../env'
 import { refineFromProfile } from './refine'
 import { bucketOf, PAGE_SIZES, ProfileUnconfirmed, type CompanyFilters, type CompanyResult, type CompanySource, type Page, type PeopleFilters, type PeopleSource, type PersonResult, type Signal, type SignalKind } from './types'
-import { hasSignal, newInRoleSignal, signalKey, stillChecking, withSignals } from './signals'
+import { HELD_CURSOR, hasSignal, newInRoleSignal, signalKey, stillChecking, withSignals } from './signals'
 import { companySignals, WEB_SIGNAL_KINDS, type WebSignalKind } from './companySignals'
 import { forgetWarmIndex, warmFor, warmIndex, warmSignal, warmTargets, warmTargetsByName, warmWithoutName, warmWithoutRef } from './warmAccounts'
 import { hasConfirmedFormat, isKnownCatchAll, isKnownNoMail, isKnownSilent, surnameHidden, trustedPattern } from './emailFinder'
@@ -803,6 +803,12 @@ const SIGNAL_ASKS = 6
  * the host looks up a company or two a time, so asking is what moves it on.
  */
 const ASK_EVERY_MS = 15_000
+/**
+ * Batches a page asks about one waiting person's employer with, before leaving
+ * it to the asking after the page (askWhileHeld): one the host can't look up
+ * (its searches keep failing) would otherwise slow every batch after it.
+ */
+const MAX_PAGE_ASKS = 3
 /** Warm companies one round of a verified search goes inside, shared between its job titles (the host takes 25 at most). */
 const WARM_PER_SEARCH = 10
 const MIN_WARM = 3
@@ -1842,11 +1848,13 @@ async function verifiedFunnel(
   let signalsHeldOver = 0
   let signalsLate = 0
   let lastAsked = 0
-  // Everyone through prepare this page (one held from an earlier page may be found again), and who of them had to wait.
+  // Everyone through prepare this page (one held from an earlier page may be found again), who of them had to wait,
+  // and how many batches each waiting person has been asked about with and got no answer.
   const prepared = new Set<string>()
   const waited = new Set<string>()
-  /** Only people whose employer has one of the signals asked for, each given those it has; those not known yet wait. */
-  const withSignalsAsked = async (people: PersonResult[], asks?: number): Promise<PersonResult[]> => {
+  const unanswered = new Map<string, number>()
+  /** Who of `people` has an employer with one of the signals asked for, each given those it has; `still`, those not known yet. */
+  const withSignalsAsked = async (people: PersonResult[], asks?: number): Promise<{ kept: PersonResult[]; still: PersonResult[] }> => {
     let found = warm ? people.map((p) => withSignals(p, [warmFor(warm, { domain: p.companyDomain, ref: p.companyRef }) ?? warmByName.get(p.company.trim().toLowerCase())])) : people
     let notReady = new Set<string>()
     const keyOf = (p: PersonResult) => signalKey({ name: p.company, domain: p.companyDomain })
@@ -1874,10 +1882,10 @@ async function verifiedFunnel(
       if (key && notReady.has(key)) {
         still.push(p)
         waited.add(hashOf(p))
+        unanswered.set(hashOf(p), (unanswered.get(hashOf(p)) ?? 0) + 1)
       } else tally.noSignal++
     }
-    waiting = still
-    return kept
+    return { kept, still }
   }
   return {
     get plan() {
@@ -1907,11 +1915,19 @@ async function verifiedFunnel(
       }
       const fresh = unseen.filter((p) => !prepared.has(hashOf(p)))
       for (const p of fresh) prepared.add(hashOf(p))
-      // Those waiting are asked about again with a new batch, or on their own once in a while, once.
+      // Those waiting are asked about again with a new batch, or on their own once in a while (once, after
+      // the page's first ask), up to MAX_PAGE_ASKS batches each; the rest wait for the asking after the page.
+      const asking = before.filter((p) => (unanswered.get(hashOf(p)) ?? 0) < MAX_PAGE_ASKS)
+      const resting = before.filter((p) => (unanswered.get(hashOf(p)) ?? 0) >= MAX_PAGE_ASKS)
       const alone = !fresh.length
-      if (alone && (!before.length || Date.now() - lastAsked < ASK_EVERY_MS)) return []
+      if (alone && (!asking.length || Date.now() - lastAsked < ASK_EVERY_MS)) return []
       // Before anything else is done for them: who's left out here isn't looked into or charged.
-      const wanted = kinds.length ? await withSignalsAsked([...before, ...fresh], alone ? 1 : undefined) : fresh
+      let wanted = fresh
+      if (kinds.length) {
+        const answer = await withSignalsAsked([...asking, ...fresh], alone && lastAsked ? 1 : undefined)
+        waiting = [...answer.still, ...resting]
+        wanted = answer.kept
+      }
       const batch = await processBatch(wanted, input.company ?? null, source, db, tally, hideUnverifiable, Boolean(input.includeContacts), undefined, undefined, free, undefined, VERIFIED_AHEAD_MS)
       spared += batch.spared
       return batch.items
@@ -1925,11 +1941,14 @@ async function verifiedFunnel(
       const again = full && (input.company || warmTargetsHere) ? (planCursor ?? (warmTargetsHere ? 'warm:0' : 'company:0')) : null
       // A search that failed hasn't been through its cities: the next one takes them. Nor has
       // one an earlier page's cut-short batch filled, which leaves the next where it started.
-      const next = !ran ? roundStart : citiesSearched ? (again ?? plan.next) : start
+      // A page only for people held (HELD_CURSOR) comes after the last of them.
+      const next = input.cursor === HELD_CURSOR ? null : !ran ? roundStart : citiesSearched ? (again ?? plan.next) : start
       if (ran || next !== (input.cursor ?? null)) db.setSearchPosition(positionKey, next)
       // Who's still waiting for their employer's signals is held for the next page, which shows those that pass.
       const signalsNotReady = waitingNow().length
       holdWaiting(positionKey, waitingNow(), webKinds)
+      // With no more cities, Load more is still offered for them: a page of only those held.
+      const nextCursor = next ?? (signalsNotReady ? HELD_CURSOR : null)
       const hiddenPeople = items.filter(hidden)
       const shared = items.filter((p) => p.shared && !hidden(p)).length
       const details: string[] = []
@@ -1937,7 +1956,7 @@ async function verifiedFunnel(
       if (tally.remembered > 0) details.push(`${plural(tally.remembered, 'person was', 'people were')} left out because an earlier lookup couldn't verify ${tally.remembered === 1 ? 'their email' : 'their emails'}.`)
       if (tally.inContacts > 0) details.push(`${plural(tally.inContacts, 'person was', 'people were')} left out because they're already in your contacts. Turn on "Include existing contacts" to see them.`)
       if (tally.noSignal > 0) details.push(`${plural(tally.noSignal, 'person was', 'people were')} left out for having none of the signals chosen.`)
-      if (signalsNotReady > 0) details.push(stillChecking(signalsNotReady, webKinds, Boolean(next)))
+      if (signalsNotReady > 0) details.push(stillChecking(signalsNotReady, webKinds, Boolean(nextCursor)))
       if (warmTargetsHere && citiesSearched) {
         const noName = warmWithoutName(warm!)
         details.push(
@@ -1974,7 +1993,7 @@ async function verifiedFunnel(
         },
         details,
         resumed: repeats > 0 || resumed,
-        nextCursor: next,
+        nextCursor,
       }
     },
   }

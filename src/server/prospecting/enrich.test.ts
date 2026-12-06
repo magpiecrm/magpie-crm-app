@@ -2059,6 +2059,78 @@ describe('the verified people search, through the funnel', () => {
       }
     })
 
+    it('with no more cities, still offers Load more for those held: a page of only them, with no search of its own', async () => {
+      const { signalKey } = await import('./signals')
+      let known = false
+      companySignalsMock.mockImplementation(async (companies: Array<{ name: string; domain?: string | null }>) => {
+        const keys = companies.map((c) => signalKey(c)!)
+        if (!known) return { signals: {}, pending: keys }
+        const signals: Record<string, any[]> = keys.includes('late.example') ? { 'late.example': [hiring] } : {}
+        return { signals, pending: [] as string[] }
+      })
+      try {
+        // Inside one company there are no cities to go on to.
+        hostFinds([person('ben', 'https://late.example')])
+        const filters = { titles: ['Founder'], signals: ['hiring' as const], company: { ref: 'ben-co', name: 'ben Co' } }
+        const first = await searchPeople({ ...filters, fromStart: true })
+        expect(first.items).toEqual([])
+        expect(first.nextCursor).toBe('held')
+        expect((first as { stillChecking?: number }).stillChecking).toBe(1)
+        expect(first.warnings).toEqual(["Found 0 of the 25 asked for. Still checking 1 person's employer for hiring: Load more shows them if it passes."])
+
+        known = true
+        hostFinds([])
+        recordUsage.mockClear()
+        const next = await searchPeople({ ...filters, cursor: 'held' })
+        expect(next.items.map((p) => p.firstName)).toEqual(['ben'])
+        // Nothing was asked of the host's search, nor counted as one; he's charged for as he's shown.
+        expect(asked.filter((a) => a.method === 'POST')).toEqual([])
+        expect(recordUsage.mock.calls.at(-1)![0]).toMatchObject({ searches: 0, prospects: 1, prospectCredits: 1 })
+        expect(next.nextCursor).toBeNull()
+        expect((next as { stillChecking?: number }).stillChecking).toBeUndefined()
+      } finally {
+        companySignalsMock.mockImplementation(async (companies: Array<{ name: string; domain?: string | null }>) => {
+          const signals: Record<string, any[]> = {}
+          for (const c of companies) if (webSignalAnswers[signalKey(c)!]) signals[signalKey(c)!] = webSignalAnswers[signalKey(c)!]
+          return { signals, pending: [] as string[] }
+        })
+      }
+    })
+
+    it('asks about an employer the host never gets to with three batches at most, so it slows no more of the page', async () => {
+      const { signalKey } = await import('./signals')
+      let asksAboutStuck = 0
+      companySignalsMock.mockImplementation(async (companies: Array<{ name: string; domain?: string | null }>) => {
+        const keys = companies.map((c) => signalKey(c)!)
+        if (keys.includes('stuck.example')) asksAboutStuck++
+        return { signals: {}, pending: keys.filter((k) => k === 'stuck.example') }
+      })
+      try {
+        hostFinds([])
+        // Six full batches (no wait between them), Ben at the stuck company in the first, nobody else at a hiring one.
+        const batch = (n: number) => Array.from({ length: 50 }, (_, i) => person(`p${n}x${i}`, `https://co${n}x${i}.example`))
+        let polls = 0
+        vi.stubGlobal('fetch', async (target: URL | string, init?: RequestInit) => {
+          if (!String(target).includes('/v2/linkedin/people/searches')) return Response.json({})
+          if (init?.method === 'POST') return Response.json({ id: 's1' })
+          if (init?.method === 'DELETE') return Response.json({})
+          if (++polls > 6) return Response.json({ status: 'done', found: 300, next_cursor: null, people: [] })
+          const people = polls === 1 ? [person('ben', 'https://stuck.example'), ...batch(1).slice(1)] : batch(polls)
+          return Response.json({ status: 'running', found: polls * 50, next_cursor: polls * 50, people })
+        })
+        await searchPeople({ titles: ['Founder'], country: 'United States', signals: ['hiring'], fromStart: true })
+        // Two asks with each of the first three batches (the second gets nowhere), then none.
+        expect(asksAboutStuck).toBe(6)
+        expect(searchLog.at(-1).counts).toMatchObject({ signalsNotReady: 1, noSignal: 299 })
+      } finally {
+        companySignalsMock.mockImplementation(async (companies: Array<{ name: string; domain?: string | null }>) => {
+          const signals: Record<string, any[]> = {}
+          for (const c of companies) if (webSignalAnswers[signalKey(c)!]) signals[signalKey(c)!] = webSignalAnswers[signalKey(c)!]
+          return { signals, pending: [] as string[] }
+        })
+      }
+    })
+
     it('with Warm, searches inside the warm companies a few a round, and keeps only people there', async () => {
       const lately = new Date(Date.now() - 3 * 86_400_000).toISOString()
       recipients = [{ campaign_id: 1, contact_email: 'someone@acme.com', status: 'clicked', opened_at: lately, clicked_at: lately, sent_at: lately }]

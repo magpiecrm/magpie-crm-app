@@ -85,6 +85,13 @@ const WEIGHT: Record<SignalKind, number> = { warm: 5, new_in_role: 3, hiring: 3,
 export const signalScore = (signals: Signal[] | undefined) => (signals ?? []).reduce((n, s) => n + WEIGHT[s.kind], 0)
 
 /**
+ * The cursor of a page only for the people an earlier page left waiting for
+ * their employers' signals, where the search has no more cities to go on to:
+ * it runs no search of its own (verifiedPeopleSource.ts).
+ */
+export const HELD_CURSOR = 'held'
+
+/**
  * What a page says of the people whose employers were still being checked for
  * hiring or funding when it ended: held for the next page (search.ts
  * verifiedFunnel), which shows those that pass. `loadMore`: whether the page

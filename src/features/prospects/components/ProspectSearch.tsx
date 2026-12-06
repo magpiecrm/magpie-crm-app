@@ -574,6 +574,8 @@ export function ProspectSearch() {
   const active = mode === 'companies' ? companies : people
   const lastPage = active.data?.pages[active.data.pages.length - 1]
   const warnings = lastPage?.warnings ?? []
+  // People held while their employers are checked for hiring or funding: they matched, they just aren't known yet.
+  const stillChecking = mode === 'people' ? (lastPage?.stillChecking ?? 0) : 0
   const reportedTotal = active.data?.pages[0]?.reportedTotal ?? null
   const shownCount = mode === 'companies' ? companyItems.length : peopleItems.length
   const hasSearched = mode === 'companies' ? companySearch !== null : peopleSearch !== null
@@ -1079,7 +1081,9 @@ export function ProspectSearch() {
             renderEmpty(
               mode === 'people' && hiding
                 ? "Everyone found so far is someone whose email can't be verified. Show them, or load more to keep looking."
-                : active.hasNextPage
+                : stillChecking
+                  ? 'Nobody to show yet: their employers are still being checked. Load more shows those that pass.'
+                  : active.hasNextPage
                   ? 'Nothing on this page matched your filters. Load more to keep looking.'
                   : 'No results. Try a broader keyword or fewer filters.',
             )
