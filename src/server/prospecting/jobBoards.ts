@@ -37,6 +37,8 @@ export interface BoardJob {
   url: string | null
   /** The job's own words, where the list gives them (to tie the board to the company). */
   text: string
+  /** The department or team the board files it under, where it says. */
+  team?: string
 }
 
 export interface BoardList {
@@ -55,6 +57,8 @@ export interface BoardSystem {
   slugOf: (u: URL) => string | null
   /** Its public list of open jobs. */
   listUrl: (slug: string) => string
+  /** The same list with each job's words, where that's a different address (askBoard's `words`). */
+  wordsUrl?: (slug: string) => string
   /** Its page, for the badge's link. */
   pageUrl: (slug: string) => string
   /** The list read, or null when the answer isn't one (no such board). */
@@ -105,7 +109,7 @@ function readLever(body: string): BoardList | null {
   if (!Array.isArray(j)) return null
   return {
     company: null,
-    jobs: j.map((x: any) => ({ title: str(x?.text), postedAt: listDate(x?.createdAt), url: str(x?.hostedUrl) || null, text: `${str(x?.descriptionPlain)} ${str(x?.additionalPlain)}` })),
+    jobs: j.map((x: any) => ({ title: str(x?.text), postedAt: listDate(x?.createdAt), url: str(x?.hostedUrl) || null, text: `${str(x?.descriptionPlain)} ${str(x?.additionalPlain)}`, team: str(x?.categories?.team) || str(x?.categories?.department) || undefined })),
   }
 }
 
@@ -120,13 +124,14 @@ export const BOARDS: BoardSystem[] = [
       return host === 'boards-api.greenhouse.io' ? (u.pathname.split('/')[3] ?? null) : null
     },
     listUrl: (s) => `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(s)}/jobs`,
+    wordsUrl: (s) => `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(s)}/jobs?content=true`,
     pageUrl: (s) => `https://job-boards.greenhouse.io/${encodeURIComponent(s)}`,
     read: (body) => {
       const j = json(body)
       if (!Array.isArray(j?.jobs)) return null
       return {
         company: str(j.jobs[0]?.company_name) || null,
-        jobs: j.jobs.map((x: any) => ({ title: str(x?.title), postedAt: listDate(x?.first_published ?? x?.updated_at), url: str(x?.absolute_url) || null, text: '' })),
+        jobs: j.jobs.map((x: any) => ({ title: str(x?.title), postedAt: listDate(x?.first_published ?? x?.updated_at), url: str(x?.absolute_url) || null, text: stripTags(str(x?.content)), team: str(x?.departments?.[0]?.name) || undefined })),
       }
     },
   },
@@ -159,7 +164,7 @@ export const BOARDS: BoardSystem[] = [
         company: null,
         jobs: j.jobs
           .filter((x: any) => x?.isListed !== false)
-          .map((x: any) => ({ title: str(x?.title), postedAt: listDate(x?.publishedAt), url: str(x?.jobUrl) || null, text: str(x?.descriptionPlain) })),
+          .map((x: any) => ({ title: str(x?.title), postedAt: listDate(x?.publishedAt), url: str(x?.jobUrl) || null, text: str(x?.descriptionPlain), team: str(x?.department) || str(x?.team) || undefined })),
       }
     },
   },
@@ -172,13 +177,14 @@ export const BOARDS: BoardSystem[] = [
       return subOf(u, 'workable.com')
     },
     listUrl: (s) => `https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(s)}`,
+    wordsUrl: (s) => `https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(s)}?details=true`,
     pageUrl: (s) => `https://apply.workable.com/${encodeURIComponent(s)}/`,
     read: (body) => {
       const j = json(body)
       if (!Array.isArray(j?.jobs)) return null
       return {
         company: str(j.name) || null,
-        jobs: j.jobs.map((x: any) => ({ title: str(x?.title), postedAt: listDate(x?.published_on ?? x?.created_at), url: str(x?.url) || null, text: '' })),
+        jobs: j.jobs.map((x: any) => ({ title: str(x?.title), postedAt: listDate(x?.published_on ?? x?.created_at), url: str(x?.url) || null, text: stripTags(str(x?.description)), team: str(x?.department) || undefined })),
       }
     },
   },
@@ -195,7 +201,7 @@ export const BOARDS: BoardSystem[] = [
       return {
         company: str(j.content[0]?.company?.name) || null,
         total: typeof j.totalFound === 'number' ? j.totalFound : undefined,
-        jobs: j.content.map((x: any) => ({ title: str(x?.name), postedAt: listDate(x?.releasedDate), url: null, text: '' })),
+        jobs: j.content.map((x: any) => ({ title: str(x?.name), postedAt: listDate(x?.releasedDate), url: null, text: '', team: str(x?.department?.label) || undefined })),
       }
     },
   },
@@ -226,7 +232,7 @@ export const BOARDS: BoardSystem[] = [
       const offers = j.offers.filter((x: any) => (x?.status ?? 'published') === 'published')
       return {
         company: str(j.offers[0]?.company_name) || null,
-        jobs: offers.map((x: any) => ({ title: str(x?.title), postedAt: listDate(x?.published_at ?? x?.created_at), url: str(x?.careers_url) || null, text: stripTags(`${str(x?.description)} ${str(x?.requirements)}`) })),
+        jobs: offers.map((x: any) => ({ title: str(x?.title), postedAt: listDate(x?.published_at ?? x?.created_at), url: str(x?.careers_url) || null, text: stripTags(`${str(x?.description)} ${str(x?.requirements)}`), team: str(x?.department) || undefined })),
       }
     },
   },
@@ -241,7 +247,7 @@ export const BOARDS: BoardSystem[] = [
       const positions = tags(body, 'position')
       return {
         company: stripTags(tag(positions[0] ?? '', 'subcompany')) || null,
-        jobs: positions.map((x) => ({ title: stripTags(tag(x, 'name')), postedAt: listDate(stripTags(tag(x, 'createdAt'))), url: null, text: stripTags(tag(x, 'jobDescriptions')) })),
+        jobs: positions.map((x) => ({ title: stripTags(tag(x, 'name')), postedAt: listDate(stripTags(tag(x, 'createdAt'))), url: null, text: stripTags(tag(x, 'jobDescriptions')), team: stripTags(tag(x, 'department')) || undefined })),
       }
     },
   },
@@ -297,7 +303,8 @@ export interface FoundBoard {
   slug: string
 }
 
-const boardOf = (u: URL): FoundBoard | null => {
+/** The board an address is on, or null when it isn't a job system's. */
+export const boardOf = (u: URL): FoundBoard | null => {
   for (const system of BOARDS) {
     const slug = system.slugOf(u)
     if (slug && SLUG.test(slug) && !RESERVED.has(slug.toLowerCase())) return { system, slug }
@@ -402,7 +409,8 @@ export function boardIsTheirs(c: SignalCompany, list: BoardList, slug: string): 
 const NOT_A_ROLE = /\b(general application|speculative|open application|spontaneous|unsolicited|talent (pool|community|network)|future (opportunities|roles|vacancies)|register (your )?interest|expression of interest|don'?t see (a|the|your) (role|job|position))\b/i
 const MONTH_LABEL = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-const rolesOf = (list: BoardList) => list.jobs.filter((j) => j.title && !NOT_A_ROLE.test(j.title))
+/** A list's jobs that are jobs: standing ads left out. */
+export const rolesOf = (list: BoardList) => list.jobs.filter((j) => j.title && !NOT_A_ROLE.test(j.title))
 /** How many jobs a board has open, standing ads left out. */
 export const openRoles = (list: BoardList) => rolesOf(list).length + Math.max(0, (list.total ?? 0) - list.jobs.length)
 
@@ -444,6 +452,9 @@ export interface BoardAnswer {
   /** How the board was known: linked from their site, or named after their domain. */
   how?: 'site' | 'guess'
   system?: string
+  /** The board that answered and what it listed, for a caller that keeps boards (the host's daily watch). */
+  board?: { system: string; slug: string }
+  list?: BoardList
   /** For the counts: pages of their site read, and job lists asked. */
   pagesRead: number
   listsAsked: number
@@ -481,6 +492,32 @@ async function inTurn<T, R>(items: T[], size: number, run: (item: T) => Promise<
     }),
   )
   return out
+}
+
+/**
+ * A board's open jobs now, or null when it gives no list (no such board, or
+ * it couldn't be asked). With `words`, each job's own words too where the
+ * system has them at another address, falling back to the plain list.
+ */
+export async function askBoard(board: FoundBoard, deps: Pick<BoardDeps, 'fetchList'> & { words?: boolean } = {}): Promise<BoardList | null> {
+  const fetchList = deps.fetchList ?? defaultFetchList
+  const urls = [...(deps.words && board.system.wordsUrl ? [board.system.wordsUrl(board.slug)] : []), board.system.listUrl(board.slug)]
+  for (const url of urls) {
+    try {
+      const res = await fetchList(url)
+      const list = res.status === 200 ? board.system.read(res.body) : null
+      if (list) return list
+    } catch {
+      // The next address, or no answer.
+    }
+  }
+  return null
+}
+
+/** A board by its system's id and its name, as kept: null for a system this no longer knows. */
+export function boardBy(system: string, slug: string): FoundBoard | null {
+  const s = BOARDS.find((b) => b.id === system)
+  return s && SLUG.test(slug) ? { system: s, slug } : null
 }
 
 /**
@@ -532,7 +569,7 @@ export async function jobBoardHiring(c: SignalCompany, deps: BoardDeps = {}): Pr
   const best = (answered: Array<{ board: FoundBoard; list: BoardList }>, how: 'site' | 'guess'): BoardAnswer | null => {
     if (!answered.length) return null
     const top = [...answered].sort((a, b) => openRoles(b.list) - openRoles(a.list))[0]
-    return { ...answer, found: true, signal: boardSignal(top.board, top.list, now), how, system: top.board.system.id }
+    return { ...answer, found: true, signal: boardSignal(top.board, top.list, now), how, system: top.board.system.id, board: { system: top.board.system.id, slug: top.board.slug }, list: top.list }
   }
   /** The board a redirect off their site went to, if it went to one. */
   const boardAt = (url: string | undefined) => {

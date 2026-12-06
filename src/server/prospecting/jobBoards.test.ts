@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOARDS, boardIsTheirs, boardSignal, boardsIn, careersLinks, confirmByBoard, guessedSlugs, jobBoardHiring, listDate, openRoles, type BoardList } from './jobBoards'
+import { BOARDS, boardIsTheirs, boardSignal, boardsIn, careersLinks, confirmByBoard, guessedSlugs, jobBoardHiring, listDate, openRoles, type BoardList, askBoard, boardBy, boardOf } from './jobBoards'
 import type { PageAnswer } from './publicPage'
 
 // Made-up companies; the lists are shaped like the real systems' answers (checked 2026-12-02).
@@ -225,5 +225,37 @@ describe('jobBoardHiring', () => {
   it('does nothing without a domain', async () => {
     const l = lists({})
     expect(await jobBoardHiring({ name: 'Larkspur Labs' }, { readPage: async () => ({ page: null }), fetchList: l.fetchList, now })).toMatchObject({ found: false, pagesRead: 0, listsAsked: 0 })
+  })
+})
+
+describe('a board asked for a caller that keeps it', () => {
+  const greenhouse = boardBy('greenhouse', 'acme')!
+  const body = JSON.stringify({
+    jobs: [{ title: 'Backend Engineer', absolute_url: 'https://job-boards.greenhouse.io/acme/jobs/1', first_published: '2026-11-20T10:00:00Z', company_name: 'Acme', content: '&lt;p&gt;We use Go &amp;amp; Postgres.&lt;/p&gt;', departments: [{ name: 'Engineering' }] }],
+  })
+
+  it('asks for the jobs’ words where the system has them, and falls back to the plain list', async () => {
+    const asked: string[] = []
+    const list = await askBoard(greenhouse, {
+      words: true,
+      fetchList: async (url) => {
+        asked.push(url)
+        return url.includes('content=true') ? { status: 200, body } : { status: 500, body: '' }
+      },
+    })
+    expect(asked).toEqual(['https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true'])
+    expect(list?.jobs[0]).toMatchObject({ title: 'Backend Engineer', team: 'Engineering' })
+    expect(list?.jobs[0].text).toContain('We use Go')
+
+    const plain = await askBoard(greenhouse, { words: true, fetchList: async (url) => (url.includes('content=true') ? { status: 200, body: '' } : { status: 200, body: '{"jobs":[]}' }) })
+    expect(plain).toEqual({ company: null, jobs: [] })
+    expect(await askBoard(greenhouse, { fetchList: async () => ({ status: 404, body: '' }) })).toBeNull()
+  })
+
+  it('knows a kept board by its system and name, and an address’s board', () => {
+    expect(boardBy('nosuch', 'acme')).toBeNull()
+    expect(boardBy('lever', '../x')).toBeNull()
+    expect(boardOf(new URL('https://jobs.ashbyhq.com/linear/abc'))).toMatchObject({ slug: 'linear' })
+    expect(boardOf(new URL('https://example.com/jobs'))).toBeNull()
   })
 })
