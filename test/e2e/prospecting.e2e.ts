@@ -200,6 +200,23 @@ test.describe('P1 search people by job title', () => {
     expect(problems()).toEqual([])
   })
 
+  test("the sidebar's prospects this month goes up as soon as a search shows people, with no reload", async ({ page, problems }) => {
+    test.setTimeout(4 * 60_000)
+    // A copy with no plan limits shows the count in the sidebar; one with limits shows meters instead.
+    const count = page.locator('aside').getByText('Prospects this month', { exact: true }).locator('xpath=following-sibling::span[1]')
+    const sidebarCount = async () => Number((await count.innerText()).replace(/,/g, ''))
+    await page.goto('/collection/prospect-search')
+    await expect(count).toHaveText(/^\d[\d,]*$/)
+    const before = await sidebarCount()
+
+    await searchPeople(page, { titles, includeContacts: true })
+    // Well inside the sidebar's own minute between checks.
+    await expect.poll(sidebarCount, { timeout: 5_000 }).toBeGreaterThan(before)
+    const now = await sidebarCount()
+    expect(await usage(page, 'Prospects found')).toBe(now)
+    expect(problems()).toEqual([])
+  })
+
   test('a job title typed but not entered is searched for on the first click', async ({ page, problems, host }) => {
     test.setTimeout(4 * 60_000)
     await page.goto('/collection/prospect-search')

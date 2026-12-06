@@ -171,6 +171,12 @@ const MAX_REVEAL_WAITS = 6
 
 export function ProspectSearch() {
   const queryClient = useQueryClient()
+  // What a search or Reveal used: a plan's allowance, or the sidebar's
+  // prospects this month (or SocialFetch balance) where there's no plan.
+  const refreshMeters = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.settings.usage() })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.prospects.status() })
+  }
   const [mode, setMode] = useState<Mode>('people')
   const [companyForm, setCompanyForm] = useState(EMPTY_COMPANY_FORM)
   const [peopleForm, setPeopleForm] = useState(EMPTY_PEOPLE_FORM)
@@ -273,8 +279,7 @@ export function ProspectSearch() {
         (found) => liveSearch.add(key, found),
         // No abort signal: taking it would have the search dropped the moment this page is left.
         undefined,
-        // What's left of a plan's allowance changed.
-      ).finally(() => queryClient.invalidateQueries({ queryKey: queryKeys.settings.usage() }))
+      ).finally(refreshMeters)
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -459,7 +464,7 @@ export function ProspectSearch() {
     } catch (err: any) {
       setReveal(person.profileUrl, { status: 'error', message: err?.message ?? 'Something went wrong' })
     }
-    void queryClient.invalidateQueries({ queryKey: queryKeys.settings.usage() })
+    refreshMeters()
   }
 
   // Correct a company's email domain (its LinkedIn website was wrong or takes
