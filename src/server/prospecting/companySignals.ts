@@ -46,6 +46,67 @@ export function webSignalKinds(): WebSignalKind[] {
   return env.webSearch.signals() && env.webSearch.apiKey() ? [...WEB_SIGNAL_KINDS] : []
 }
 
+/** A company the host already knows has a signal, with it: what a search can start from. */
+export interface AheadCompany {
+  name: string
+  domain: string | null
+  signals: Signal[]
+}
+
+const AHEAD_KEPT_MS = 10 * 60_000
+const AHEAD_MAX = 100
+// Company data only, kept a few minutes so a search's pages share one ask.
+const aheadKept = new Map<string, { at: number; companies: AheadCompany[] }>()
+
+/** For tests. */
+export function forgetCompaniesAhead() {
+  aheadKept.clear()
+}
+
+/**
+ * The companies the host already knows have raised funding, the latest first
+ * (POST {REACHER_URL}/v1/signal-companies), in one country where one is
+ * given. A search filtered by Raised funding goes inside these first: people
+ * found first and their employers checked after almost never work at one.
+ * None from a host that doesn't collect them, or a copy that isn't hosted.
+ */
+export async function fundedCompaniesAhead(opts: { country?: string | null; fetchImpl?: typeof fetch; now?: number } = {}): Promise<AheadCompany[]> {
+  if (!env.prospectingManaged() || !hostSignals()) return []
+  const hostUrl = env.reacher.url()
+  const secret = env.reacher.secret()
+  if (!hostUrl || !secret) return []
+  const country = opts.country?.trim() || null
+  const now = opts.now ?? Date.now()
+  const id = country?.toLowerCase() ?? ''
+  const kept = aheadKept.get(id)
+  if (kept && now - kept.at < AHEAD_KEPT_MS) return kept.companies
+  let companies: AheadCompany[] = []
+  try {
+    const res = await (opts.fetchImpl ?? fetch)(`${hostUrl}/v1/signal-companies`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-reacher-secret': secret },
+      body: JSON.stringify({ kinds: ['funding'], country, limit: AHEAD_MAX }),
+      signal: AbortSignal.timeout(10_000),
+    })
+    // A host without this, or one that's down: searched as before, and asked again next time.
+    if (!res.ok) return []
+    const body = (await res.json()) as { companies?: unknown }
+    const seen = new Set<string>()
+    for (const c of Array.isArray(body.companies) ? (body.companies as Array<Partial<AheadCompany>>) : []) {
+      const name = typeof c?.name === 'string' ? c.name.trim().slice(0, 200) : ''
+      const key = signalKey({ name })
+      const signals = (Array.isArray(c?.signals) ? c.signals : []).filter((s): s is Signal => s?.kind === 'funding' && typeof s.label === 'string')
+      if (!key || seen.has(key) || !signals.length || companies.length >= AHEAD_MAX) continue
+      seen.add(key)
+      companies.push({ name, domain: typeof c.domain === 'string' && c.domain ? c.domain : null, signals })
+    }
+  } catch {
+    return []
+  }
+  aheadKept.set(id, { at: now, companies })
+  return companies
+}
+
 // A company being looked up now, so the page asking again doesn't search twice.
 const inFlight = new Map<string, Promise<void>>()
 

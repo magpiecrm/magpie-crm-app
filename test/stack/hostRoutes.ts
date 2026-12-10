@@ -339,6 +339,17 @@ export const routes: Route[] = [
   },
   {
     method: 'POST',
+    path: '/v1/signal-companies',
+    // The companies the host knows ahead have raised: none, as for a workspace without them, unless
+    // /__control {"fundedAhead": true} says the fixtures' funded ones are known.
+    handle: ({ body, ctx }) => {
+      if (!ctx.overrides().fundedAhead || !(body?.kinds ?? []).includes('funding')) return json({ companies: [] })
+      const companies = COMPANIES.filter((c) => c.funding).map((c) => ({ name: c.name, domain: c.domain, signals: [{ kind: 'funding', label: 'Raised funding', detail: c.funding, at: now(), url: `https://www.${c.domain}/news`, source: 'web' }] }))
+      return json({ companies })
+    },
+  },
+  {
+    method: 'POST',
     path: '/v1/company-signals',
     // /__control {"signalsPending": ["<domain>"]} keeps those companies being looked up, as the host's are while its searches run.
     handle: ({ body, ctx }) => {

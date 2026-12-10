@@ -6,7 +6,7 @@ import { env } from '../env'
 import { refineFromProfile } from './refine'
 import { bucketOf, PAGE_SIZES, ProfileUnconfirmed, type CompanyFilters, type CompanyResult, type CompanySource, type Page, type PeopleFilters, type PeopleSource, type PersonResult, type Signal, type SignalKind } from './types'
 import { HELD_CURSOR, hasSignal, newInRoleSignal, signalKey, stillChecking, withSignals } from './signals'
-import { companySignals, WEB_SIGNAL_KINDS, type WebSignalKind } from './companySignals'
+import { companySignals, fundedCompaniesAhead, WEB_SIGNAL_KINDS, type WebSignalKind } from './companySignals'
 import { forgetWarmIndex, warmFor, warmIndex, warmSignal, warmTargets, warmTargetsByName, warmWithoutName, warmWithoutRef } from './warmAccounts'
 import { hasConfirmedFormat, isKnownCatchAll, isKnownNoMail, isKnownSilent, surnameHidden, trustedPattern } from './emailFinder'
 import { FINDER_VERSION, unverifiableEntries } from './unverifiable'
@@ -821,6 +821,18 @@ function warmRound(companies: Array<{ ref: string; name: string }>, titles: numb
   const end = start + Math.max(MIN_WARM, Math.ceil(WARM_PER_SEARCH / Math.max(1, titles)))
   // placesOnly: a later search, the first companies having been searched.
   return { places: [], placesOnly: start > 0, next: end < companies.length ? `warm:${end}` : null, companies: companies.slice(start, end) }
+}
+
+/** Companies known to have raised that one round of a verified search goes inside (fundedCompaniesAhead). */
+const AHEAD_CURSOR = /^ahead:(\d+)$/
+/** After the last of them, the search carries on as any other, from its country's first cities. */
+const AFTER_AHEAD = 'places:0'
+
+/** The funded companies one round goes inside, from `cursor`, as warmRound's; then on to the ordinary search. */
+function aheadRound(companies: Array<{ ref: string; name: string }>, titles: number, cursor: string | null): PlacesPlan & { companies: Array<{ ref: string; name: string }> } {
+  const start = Math.min(Number(cursor?.match(AHEAD_CURSOR)?.[1] ?? 0), Math.max(0, companies.length - 1))
+  const end = start + Math.max(MIN_WARM, Math.ceil(WARM_PER_SEARCH / Math.max(1, titles)))
+  return { places: [], placesOnly: start > 0, next: end < companies.length ? `ahead:${end}` : AFTER_AHEAD, companies: companies.slice(start, end) }
 }
 
 /**
@@ -1784,8 +1796,11 @@ const emptyTally = (): Tally => ({
  * up for each employer, the same answers their badges show; Warm from the
  * workspace's own engagement), and the rest are left out uncharged. Warm,
  * with no company chosen, also searches inside the workspace's warm
- * companies, a few a round, in place of cities. New in role is refused
- * before this (NEW_IN_ROLE_NOT_WITH_TITLE).
+ * companies, a few a round, in place of cities. Raised funding, with no
+ * company, industry or size chosen, goes first inside the companies the host
+ * already knows have raised (fundedCompaniesAhead), who come with their
+ * signal and need no lookup, and then carries on as any search. New in role
+ * is refused before this (NEW_IN_ROLE_NOT_WITH_TITLE).
  */
 async function verifiedFunnel(
   input: PeopleFilters & { company?: { ref: string; name: string } | null; includeContacts?: boolean },
@@ -1816,6 +1831,14 @@ async function verifiedFunnel(
   // Each warm company searched, by name: someone the host found at one is at a warm company, whatever page or domain theirs links.
   const warmByName = new Map<string, Signal>()
   for (const c of warmTargetsHere ?? []) warmByName.set(c.name.trim().toLowerCase(), warmSignal(c.summary))
+  // Raised funding: the companies the host already knows have raised, to go inside first. Inside
+  // companies the host leaves industry and size out, so not where either was chosen.
+  const ahead =
+    !input.company && !warm && webKinds.includes('funding') && !input.industries?.length && !input.companySizes?.length ? await fundedCompaniesAhead({ country: input.country }) : []
+  const aheadTargets = ahead.length ? ahead.map((c) => ({ ref: '', name: c.name })) : null
+  const aheadByName = new Map<string, Signal[]>()
+  for (const c of ahead) aheadByName.set(signalKey({ name: c.name })!, c.signals)
+  const goesAhead = (cursor: string | null) => Boolean(aheadTargets) && (cursor === null || AHEAD_CURSOR.test(cursor))
   // Inside one company the host runs a single query and leaves cities out, so there are none to go through.
   // With Warm, each round goes inside a few of the warm companies instead.
   // Inside companies the host finds who this search has shown there again first, so it's asked past them.
@@ -1824,7 +1847,9 @@ async function verifiedFunnel(
       ? { places: [], placesOnly: false, next: null, skip: shownHashes.size }
       : warmTargetsHere
         ? { ...warmRound(warmTargetsHere, titleCount, cursor), skip: shownHashes.size }
-        : placesFor(input.country, titleCount, cursor)
+        : goesAhead(cursor)
+          ? { ...aheadRound(aheadTargets!, titleCount, cursor), skip: shownHashes.size }
+          : placesFor(input.country, titleCount, cursor)
   let plan = placesOf(start)
   // The cursor that gave `plan`: a full page inside companies goes through them again from it.
   let planCursor = start
@@ -1835,6 +1860,8 @@ async function verifiedFunnel(
   let spared = 0
   // Warm companies the rounds have gone inside, and what the Signals filter left out and looked up.
   let warmSearched = plan.companies?.length ?? 0
+  // Whether any round went inside the funded companies known ahead.
+  let wentAhead = !warmTargetsHere && Boolean(plan.companies)
   // Employers the Signals filter looked up, by key.
   const signalCompanies = new Set<string>()
   /**
@@ -1858,6 +1885,13 @@ async function verifiedFunnel(
     let found = warm ? people.map((p) => withSignals(p, [warmFor(warm, { domain: p.companyDomain, ref: p.companyRef }) ?? warmByName.get(p.company.trim().toLowerCase())])) : people
     let notReady = new Set<string>()
     const keyOf = (p: PersonResult) => signalKey({ name: p.company, domain: p.companyDomain })
+    // Someone at a company known ahead to have raised has its signal already, by its name.
+    if (aheadByName.size) {
+      found = found.map((p) => {
+        const known = aheadByName.get(signalKey({ name: p.company }) ?? '')
+        return known ? withSignals(p, known) : p
+      })
+    }
     // Those Warm already keeps needn't be looked up.
     const toLookUp = webKinds.length ? found.filter((p) => !hasSignal(p, kinds)) : []
     if (toLookUp.length) {
@@ -1898,6 +1932,7 @@ async function verifiedFunnel(
       planCursor = plan.next
       plan = placesOf(plan.next)
       warmSearched += plan.companies?.length ?? 0
+      if (!warmTargetsHere && plan.companies) wentAhead = true
       return true
     },
     hidden,
@@ -1938,7 +1973,7 @@ async function verifiedFunnel(
       // Inside companies (Warm's, or the one chosen), a page that filled up has left people there
       // unread: Load more goes through the same companies again (nobody shown twice) before
       // moving on, rather than on to the next few, or to nothing after the last.
-      const again = full && (input.company || warmTargetsHere) ? (planCursor ?? (warmTargetsHere ? 'warm:0' : 'company:0')) : null
+      const again = full && (input.company || plan.companies) ? (planCursor ?? (warmTargetsHere ? 'warm:0' : plan.companies ? 'ahead:0' : 'company:0')) : null
       // A search that failed hasn't been through its cities: the next one takes them. Nor has
       // one an earlier page's cut-short batch filled, which leaves the next where it started.
       // A page only for people held (HELD_CURSOR) comes after the last of them.
@@ -1963,9 +1998,13 @@ async function verifiedFunnel(
           `Searched inside ${plural(warmSearched, 'warm company', 'warm companies')} of your ${warmTargetsHere.length}, where your emails, forms or proposals found interest in the last 90 days.${noName ? ` ${plural(noName, 'other is', 'others are')} known only by an email domain, so couldn't be searched.` : ''}`,
         )
       }
+      if (wentAhead && citiesSearched) {
+        details.push(`Searched first inside ${plural(aheadTargets && !warmTargetsHere ? Math.min(warmSearched, aheadTargets.length) : 0, 'company', 'companies')} known to have raised funding lately, of ${aheadTargets?.length ?? 0}.`)
+      }
       return {
         counts: {
           repeats,
+          ...(wentAhead ? { fundedCompanies: citiesSearched ? Math.min(warmSearched, aheadTargets?.length ?? 0) : 0 } : {}),
           ...(kinds.length ? { noSignal: tally.noSignal, signalsNotReady, signalCompanies: signalCompanies.size } : {}),
           ...(signalsHeldOver ? { signalsHeldOver } : {}),
           ...(signalsLate ? { signalsLate } : {}),

@@ -373,6 +373,28 @@ test.describe('P4 search by signals', () => {
     expect(problems()).toEqual([])
   })
 
+  test('with Raised funding ticked, the search goes first inside the companies the host already knows have raised', async ({ page, problems, host }) => {
+    test.setTimeout(6 * 60_000)
+    const funded = (p: FakePerson) => Boolean(companyById(p.companyId)!.funding)
+    const atFunded = vps.filter(funded)
+    expect(atFunded.length).toBeGreaterThan(0)
+    expect(atFunded.length).toBeLessThan(vps.length)
+    const knownAhead = [...new Set(atFunded.map((p) => companyById(p.companyId)!.name))]
+    await host.control({ fundedAhead: true })
+    try {
+      await searchPeople(page, { titles: ['VP Sales'], signals: ['Raised funding'], includeContacts: true })
+      expect(names(await shown(page))).toEqual(names(atFunded))
+      for (const p of atFunded) await expect(rowOf(page, p).getByText('Raised funding', { exact: true })).toBeVisible()
+      // The host was asked which companies have raised, and its search went inside them by name before anywhere else.
+      expect((await host.log('/v1/signal-companies')).at(-1)?.body?.kinds).toEqual(['funding'])
+      const inside = (await host.log('/v2/linkedin/people/searches')).filter((c) => c.method === 'POST' && (c.body?.companies ?? []).length > 0)
+      expect(inside.flatMap((c) => c.body.companies as string[])).toEqual(expect.arrayContaining(knownAhead))
+      expect(problems()).toEqual([])
+    } finally {
+      await host.control({ fundedAhead: false })
+    }
+  })
+
   test("people whose employer is still being checked for hiring aren't shown or charged for yet, and Load more shows them once it's known", async ({ page, problems, host }) => {
     test.setTimeout(8 * 60_000)
     const atHiring = vps.filter(hiring)

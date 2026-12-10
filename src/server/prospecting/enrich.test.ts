@@ -105,7 +105,13 @@ const companySignalsMock = vi.fn(async (companies: Array<{ name: string; domain?
   }
   return { signals, pending: [] as string[] }
 })
-vi.mock('./companySignals', async (original) => ({ ...(await original<any>()), companySignals: (...args: any[]) => (companySignalsMock as any)(...args) }))
+// Companies the host already knows have raised (fundedCompaniesAhead): none, unless a test says.
+const fundedAheadMock = vi.fn(async (_opts?: { country?: string | null }) => [] as Array<{ name: string; domain: string | null; signals: any[] }>)
+vi.mock('./companySignals', async (original) => ({
+  ...(await original<any>()),
+  companySignals: (...args: any[]) => (companySignalsMock as any)(...args),
+  fundedCompaniesAhead: (...args: any[]) => (fundedAheadMock as any)(...args),
+}))
 const positions = new Map<string, string>()
 // What each search was for and what came of it (searchLog.ts).
 const searchLog: any[] = []
@@ -161,6 +167,8 @@ beforeEach(() => {
   forgetWaitingForSignals()
   webSignalAnswers = {}
   companySignalsMock.mockClear()
+  fundedAheadMock.mockClear()
+  fundedAheadMock.mockImplementation(async () => [])
   catchAllDomains = new Set()
   checkTakesMs = 0
   silentDomains = new Set()
@@ -2163,6 +2171,46 @@ describe('the verified people search, through the funnel', () => {
       expect(starts[0]).toMatchObject({ companies: ['Acme'], companySlugs: [] })
       expect(res.items.map((p) => [p.firstName, p.signals?.map((s) => s.kind)])).toEqual([['ana', ['warm']]])
       expect(res.warnings.join(' ')).not.toMatch(/nowhere to search/)
+    })
+
+    it('with Raised funding, goes first inside the companies the host knows have raised, who need no lookup, then searches as usual', async () => {
+      const raised = { kind: 'funding', label: 'Raised $5M Seed · Dec 2026', detail: 'Reported on wire.example.', at: '2026-12-03', url: 'https://wire.example/acme', source: 'web' }
+      fundedAheadMock.mockImplementation(async () => [{ name: 'Acme', domain: null, signals: [raised] }])
+      const atAcme = person('ana', 'https://acme.com', { company: { name: 'Acme Inc', slug: 'acme', url: null, industry: null, sizeBand: '11-50', employees: 30, website: 'https://acme.com' } })
+      hostFinds([atAcme, person('ben', 'https://elsewhere.example')])
+      const res = await searchPeople({ titles: ['Founder'], country: 'United States', signals: ['funding'], fromStart: true }, { listening: () => true })
+      expect(fundedAheadMock.mock.calls[0][0]).toMatchObject({ country: 'United States' })
+      const starts = asked.filter((a) => a.method === 'POST').map((a) => a.body)
+      // First inside Acme, by name; then the country's own search, cities and all.
+      expect(starts[0]).toMatchObject({ companies: ['Acme'], companySlugs: [], industries: [], sizes: [] })
+      expect(starts[0]).not.toHaveProperty('places')
+      expect(starts.length).toBeGreaterThan(1)
+      expect(starts[1]).not.toHaveProperty('companies')
+      expect(res.items.map((p) => [p.firstName, p.signals?.map((s) => s.label)])).toEqual([['ana', ['Raised $5M Seed · Dec 2026']]])
+      // Acme's funding came with it: only the other employer was looked up.
+      const lookedUp = companySignalsMock.mock.calls.flatMap((c) => c[0].map((x: any) => x.domain))
+      expect(lookedUp).not.toContain('acme.com')
+      expect(lookedUp).toContain('elsewhere.example')
+      expect(searchLog.at(-1).counts).toMatchObject({ shown: 1, fundedCompanies: 1 })
+      expect([...res.warnings, ...(res.details ?? [])].join(' ')).toMatch(/Searched first inside 1 company known to have raised funding lately, of 1\./)
+    })
+
+    it('with Raised funding, a page the funded companies fill offers Load more through them again, and an industry or size searches as before', async () => {
+      const raised = { kind: 'funding', label: 'Raised funding · Dec 2026', at: '2026-12-03', source: 'web' }
+      fundedAheadMock.mockImplementation(async () => [{ name: 'Acme', domain: null, signals: [raised] }])
+      const at = (handle: string) => person(handle, 'https://acme.com', { company: { name: 'Acme', slug: 'acme', url: null, industry: null, sizeBand: '11-50', employees: 30, website: 'https://acme.com' } })
+      hostFinds([at('ana'), at('ben')])
+      const first = await searchPeople({ titles: ['Founder'], signals: ['funding'], count: 1, fromStart: true }, { listening: () => true })
+      expect(first.items.map((p) => p.firstName)).toEqual(['ana'])
+      expect(first.nextCursor).toBe('ahead:0')
+      const more = await searchPeople({ titles: ['Founder'], signals: ['funding'], count: 1, cursor: first.nextCursor! }, { listening: () => true })
+      expect(more.items.map((p) => p.firstName)).toEqual(['ben'])
+
+      fundedAheadMock.mockClear()
+      asked = []
+      await searchPeople({ titles: ['Founder'], signals: ['funding'], industries: ['Software Development'], fromStart: true }, { listening: () => true })
+      expect(fundedAheadMock).not.toHaveBeenCalled()
+      expect(asked.filter((a) => a.method === 'POST')[0].body).not.toHaveProperty('companies')
     })
 
     it('with Warm, a page that fills up offers Load more, which goes through the same companies again for the rest', async () => {

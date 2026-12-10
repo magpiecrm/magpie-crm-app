@@ -91,7 +91,12 @@ key), with the app's actions as tools.
     `companySignals.ts` asks the host, or with SIGNAL_LOOKUPS=on uses the
     copy's own key, cached in `company_signals`). Badges load after the
     results show (`useCompanySignals`); the Hiring and Funding filters find
-    companies first and screen each batch before searching for people. The
+    companies first and screen each batch before searching for people. On a
+    host's verified search, Raised funding with no company, industry or size
+    chosen goes first inside the companies the host already knows have raised
+    (`companySignals.ts` `fundedCompaniesAhead`, `search.ts` `aheadRound`;
+    company names and their signal only, kept ten minutes in memory), who
+    need no lookup, then carries on as any search. The
     host's verified title search can't search by signals or keyword, so there
     each batch's people are screened by employer before anyone is shown or
     charged, Warm searches inside the warm companies, the keyword must be in

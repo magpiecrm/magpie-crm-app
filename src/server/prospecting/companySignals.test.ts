@@ -61,3 +61,62 @@ describe('companySignals, with its own web search', () => {
     expect(db.kept.size).toBe(0)
   })
 })
+
+describe('fundedCompaniesAhead, from a hosted copy’s host', () => {
+  const raised = { kind: 'funding', label: 'Raised $5M Seed · Dec 2026', at: '2026-12-03', source: 'web' }
+  const hosted = (signals: boolean) => {
+    Object.assign(process.env, { PROSPECTING_MANAGED: 'on', REACHER_URL: 'https://services.magpie.test', REACHER_SECRET: 'vt_mc_acme' })
+    ;(globalThis as any).__hostRules = { rules: {}, signals }
+    return () => {
+      for (const k of ['PROSPECTING_MANAGED', 'REACHER_URL', 'REACHER_SECRET']) delete process.env[k]
+      delete (globalThis as any).__hostRules
+    }
+  }
+
+  it('asks once for a country, keeps the answer a few minutes, and takes only companies that come with a funding signal', async () => {
+    const { forgetCompaniesAhead, fundedCompaniesAhead } = await import('./companySignals')
+    forgetCompaniesAhead()
+    const undo = hosted(true)
+    try {
+      const asked: any[] = []
+      const fetchImpl = (async (url: string, init: RequestInit) => {
+        asked.push({ url, body: JSON.parse(String(init.body)), secret: (init.headers as Record<string, string>)['x-reacher-secret'] })
+        return Response.json({ companies: [{ name: 'Larkspur Labs', domain: null, signals: [raised] }, { name: 'Larkspur Labs Ltd', signals: [raised] }, { name: 'No Signal Co', signals: [] }, { name: '', signals: [raised] }] })
+      }) as unknown as typeof fetch
+      const first = await fundedCompaniesAhead({ country: 'United Kingdom', fetchImpl, now: 0 })
+      expect(first).toEqual([{ name: 'Larkspur Labs', domain: null, signals: [raised] }])
+      expect(asked).toEqual([{ url: 'https://services.magpie.test/v1/signal-companies', body: { kinds: ['funding'], country: 'United Kingdom', limit: 100 }, secret: 'vt_mc_acme' }])
+      await fundedCompaniesAhead({ country: 'united kingdom', fetchImpl, now: 60_000 })
+      expect(asked).toHaveLength(1)
+      await fundedCompaniesAhead({ country: 'United Kingdom', fetchImpl, now: 11 * 60_000 })
+      await fundedCompaniesAhead({ fetchImpl, now: 11 * 60_000 })
+      expect(asked.map((a) => a.body.country)).toEqual(['United Kingdom', 'United Kingdom', null])
+    } finally {
+      undo()
+    }
+  })
+
+  it('gives none where the host has none to give: an older host, one that’s down, no signals there, or a copy that isn’t hosted', async () => {
+    const { forgetCompaniesAhead, fundedCompaniesAhead } = await import('./companySignals')
+    forgetCompaniesAhead()
+    let calls = 0
+    const notFound = (async () => (calls++, new Response('', { status: 404 }))) as unknown as typeof fetch
+    const down = (async () => { throw new Error('down') }) as unknown as typeof fetch
+    expect(await fundedCompaniesAhead({ fetchImpl: notFound })).toEqual([])
+    expect(calls).toBe(0)
+    let undo = hosted(false)
+    expect(await fundedCompaniesAhead({ fetchImpl: notFound })).toEqual([])
+    expect(calls).toBe(0)
+    undo()
+    undo = hosted(true)
+    try {
+      expect(await fundedCompaniesAhead({ fetchImpl: notFound })).toEqual([])
+      expect(await fundedCompaniesAhead({ fetchImpl: down })).toEqual([])
+      // Not kept: asked again next time.
+      expect(await fundedCompaniesAhead({ fetchImpl: notFound })).toEqual([])
+      expect(calls).toBe(2)
+    } finally {
+      undo()
+    }
+  })
+})
