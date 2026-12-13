@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { env } from '../env'
 import { refineFromProfile } from './refine'
 import { bucketOf, PAGE_SIZES, ProfileUnconfirmed, type CompanyFilters, type CompanyResult, type CompanySource, type Page, type PeopleFilters, type PeopleSource, type PersonResult, type Signal, type SignalKind } from './types'
-import { HELD_CURSOR, hasSignal, newInRoleSignal, signalKey, stillChecking, withSignals } from './signals'
+import { HELD_CURSOR, hasSignal, newInRoleSignal, pageNameOf, signalKey, stillChecking, withSignals } from './signals'
 import { companySignals, fundedCompaniesAhead, WEB_SIGNAL_KINDS, type WebSignalKind } from './companySignals'
 import { forgetWarmIndex, warmFor, warmIndex, warmSignal, warmTargets, warmTargetsByName, warmWithoutName, warmWithoutRef } from './warmAccounts'
 import { hasConfirmedFormat, isKnownCatchAll, isKnownNoMail, isKnownSilent, surnameHidden, trustedPattern } from './emailFinder'
@@ -854,9 +854,9 @@ function aheadRound(companies: Array<{ ref: string; name: string }>, titles: num
  * (it's over its allowance, say). `notReady`: the companies still not known.
  */
 async function employerSignals(people: PersonResult[], kinds: readonly WebSignalKind[], asks = SIGNAL_ASKS): Promise<{ signals: Record<string, Signal[]>; notReady: Set<string>; companies: number }> {
-  const unique = new Map<string, { name: string; domain: string | null }>()
+  const unique = new Map<string, { name: string; domain: string | null; slug: string | null }>()
   for (const p of people) {
-    const c = { name: p.company, domain: p.companyDomain }
+    const c = { name: p.company, domain: p.companyDomain, slug: pageNameOf(p.companyRef) }
     const key = signalKey(c)
     if (key && !unique.has(key)) unique.set(key, c)
   }
@@ -893,7 +893,7 @@ async function screenBySignals(
   tally: SignalTally,
 ): Promise<{ keep: Array<[string, string]>; signals: Signal[][]; later: Array<[string, string]> }> {
   const known = new Map((db.data.prospect_companies ?? []).map((c) => [c.ref, c.domain]))
-  const list = batch.map(([ref, name]) => ({ ref, name, domain: known.get(ref) ?? null }))
+  const list = batch.map(([ref, name]) => ({ ref, name, domain: known.get(ref) ?? null, slug: pageNameOf(ref) }))
   const answer = await companySignals(list, { kinds, liveMax: list.length, waitMs: SIGNALS_WAIT_MS })
   const keep: Array<[string, string]> = []
   const signals: Signal[][] = []

@@ -120,3 +120,31 @@ describe('fundedCompaniesAhead, from a hosted copy’s host', () => {
     }
   })
 })
+
+describe('companySignals, asked of a hosted copy’s host', () => {
+  it('sends each company’s LinkedIn page name where the search gave one, never LinkedIn’s number for it', async () => {
+    const { pageNameOf } = await import('./signals')
+    expect([pageNameOf('larkspur-labs'), pageNameOf('1234567'), pageNameOf(''), pageNameOf(null), pageNameOf('not a page name')]).toEqual(['larkspur-labs', null, null, null, null])
+    Object.assign(process.env, { PROSPECTING_MANAGED: 'on', REACHER_URL: 'https://services.magpie.test', REACHER_SECRET: 'vt_mc_acme' })
+    ;(globalThis as any).__hostRules = { rules: {}, signals: true }
+    try {
+      let sent: any = null
+      const fetchImpl = (async (_url: string, init: RequestInit) => {
+        sent = JSON.parse(String(init.body))
+        return Response.json({ signals: {}, pending: [] })
+      }) as unknown as typeof fetch
+      await companySignals(
+        [
+          { name: 'Larkspur Labs', domain: 'larkspurlabs.com', slug: 'larkspur-labs' },
+          { name: 'Quillmark Studio', domain: null, slug: '1234567' },
+          { name: 'Fernhill Bio', domain: 'fernhill.example' },
+        ],
+        { kinds: ['hiring'], fetchImpl },
+      )
+      expect(sent.companies.map((c: any) => [c.name, c.slug])).toEqual([['Larkspur Labs', 'larkspur-labs'], ['Quillmark Studio', null], ['Fernhill Bio', null]])
+    } finally {
+      for (const k of ['PROSPECTING_MANAGED', 'REACHER_URL', 'REACHER_SECRET']) delete process.env[k]
+      delete (globalThis as any).__hostRules
+    }
+  })
+})

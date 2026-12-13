@@ -69,6 +69,9 @@ export function signalKey(c: { domain?: string | null; name?: string | null }): 
   return name ? `name:${name}` : null
 }
 
+/** A company's LinkedIn page name from a search result's reference to it: never LinkedIn's number for it, which names no page. */
+export const pageNameOf = (ref: string | null | undefined): string | null => (ref && /^[a-z0-9][a-z0-9._%-]{0,99}$/i.test(ref) && !/^\d+$/.test(ref) ? ref : null)
+
 /** Signals added to what's there, one of each kind: a later one of a kind replaces the earlier. */
 export function withSignals<T extends { signals?: Signal[] }>(target: T, signals: Array<Signal | null | undefined>): T {
   const fresh = signals.filter((s): s is Signal => Boolean(s))

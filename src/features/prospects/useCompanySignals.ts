@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { queryKeys } from '../../queryKeys'
 import { companySignalsFn } from '../../server/functions'
-import { signalKey, withSignals } from '../../server/prospecting/signals'
+import { pageNameOf, signalKey, withSignals } from '../../server/prospecting/signals'
 import type { Signal } from '../../server/prospecting/types'
 
 // Hiring and funding signals for the companies on screen
@@ -30,12 +30,12 @@ const POLL_MS = 5_000
 const MAX_POLLS = 6
 
 export function useCompanySignals<T extends HasCompany>(rows: T[], enabled: boolean): T[] {
-  const companies = new Map<string, { name: string; domain: string | null; country: string | null; ref?: string }>()
+  const companies = new Map<string, { name: string; domain: string | null; country: string | null; ref?: string; slug?: string | null }>()
   for (const row of rows) {
     const key = keyOf(row)
     const name = (row.company ?? row.name ?? '').trim()
     if (!key || !name || companies.has(key) || companies.size >= 50) continue
-    companies.set(key, row.masked ? { name, domain: null, country: row.country ?? null, ref: key } : { name, domain: row.companyDomain ?? row.domain ?? null, country: row.country ?? null })
+    companies.set(key, row.masked ? { name, domain: null, country: row.country ?? null, ref: key } : { name, domain: row.companyDomain ?? row.domain ?? null, country: row.country ?? null, slug: pageNameOf(row.companyRef ?? row.ref) })
   }
   const keys = [...companies.keys()].sort()
   // A few more asks for each set of companies, then it stops asking.

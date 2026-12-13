@@ -109,6 +109,8 @@ const signalCompanyInput = z.object({
   country: z.string().trim().max(100).nullable().optional(),
   /** In a demo copy, the company's masked ref: its name and domain are starred (demoMask.ts). */
   ref: z.string().trim().max(200).optional(),
+  /** Its LinkedIn company page's name, where the result gave one: a host reads its open jobs there. */
+  slug: z.string().trim().max(100).nullable().optional(),
 })
 
 /**

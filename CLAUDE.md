@@ -96,7 +96,10 @@ key), with the app's actions as tools.
     chosen goes first inside the companies the host already knows have raised
     (`companySignals.ts` `fundedCompaniesAhead`, `search.ts` `aheadRound`;
     company names and their signal only, kept ten minutes in memory), who
-    need no lookup, then carries on as any search. The
+    need no lookup, then carries on as any search. A signals ask also
+    carries each company's LinkedIn page name where the search gave one
+    (`signals.ts` `pageNameOf`), so a host can read its open jobs from
+    LinkedIn's public job search. The
     host's verified title search can't search by signals or keyword, so there
     each batch's people are screened by employer before anyone is shown or
     charged, Warm searches inside the warm companies, the keyword must be in

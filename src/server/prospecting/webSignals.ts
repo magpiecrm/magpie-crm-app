@@ -23,6 +23,8 @@ export interface SignalCompany {
   name: string
   domain?: string | null
   country?: string | null
+  /** Its LinkedIn company page's name, where the search that found it gave one: a host reads its open jobs there. */
+  slug?: string | null
 }
 
 const DAY = 86_400_000

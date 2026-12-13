@@ -14,7 +14,7 @@
 
 import { env } from '../env'
 import { hostSignals } from './hostRules'
-import { signalKey } from './signals'
+import { pageNameOf, signalKey } from './signals'
 import type { Signal } from './types'
 import { fundingQuery, hiringQuery, parseFunding, parseHiring, type SignalCompany } from './webSignals'
 import { webSearcher, type WebSearch } from './webSearch'
@@ -156,7 +156,7 @@ export async function companySignals(
       const res = await (opts.fetchImpl ?? fetch)(`${hostUrl}/v1/company-signals`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-reacher-secret': secret },
-        body: JSON.stringify({ kinds, companies: [...unique].map(([key, c]) => ({ key, name: c.name, domain: c.domain ?? null, country: c.country ?? null })) }),
+        body: JSON.stringify({ kinds, companies: [...unique].map(([key, c]) => ({ key, name: c.name, domain: c.domain ?? null, country: c.country ?? null, slug: pageNameOf(c.slug) })) }),
         signal: AbortSignal.timeout(HOST_TIMEOUT_MS),
       })
       if (!res.ok) return { signals: {}, pending: [...unique.keys()] }
