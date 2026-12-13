@@ -2213,6 +2213,33 @@ describe('the verified people search, through the funnel', () => {
       expect(asked.filter((a) => a.method === 'POST')[0].body).not.toHaveProperty('companies')
     })
 
+    it('with Raised funding, a search carrying on from where its last one stopped goes inside the funded companies first too, once a day', async () => {
+      const { forgetAheadDone } = await import('./search')
+      forgetAheadDone()
+      const raised = { kind: 'funding', label: 'Raised funding · Dec 2026', at: '2026-12-03', source: 'web' }
+      const atAcme = person('ana', 'https://acme.com', { company: { name: 'Acme', slug: 'acme', url: null, industry: null, sizeBand: '11-50', employees: 30, website: 'https://acme.com' } })
+      hostFinds([atAcme])
+      // An earlier search with these filters, before the host knew of any, left its place among the cities.
+      await searchPeople({ titles: ['Founder'], country: 'United States', signals: ['funding'], count: 1, fromStart: true }, { listening: () => true })
+      const filters = { titles: ['Founder'], country: 'United States', signals: ['funding' as const] }
+      const place = [...positions.values()].find((v) => /^places:\d+$/.test(v))
+      expect(place).toBeDefined()
+
+      fundedAheadMock.mockImplementation(async () => [{ name: 'Acme', domain: null, signals: [raised] }])
+      asked = []
+      await searchPeople(filters, { listening: () => true })
+      const starts = asked.filter((a) => a.method === 'POST').map((a) => a.body)
+      // Inside Acme first, then on from where the earlier search stopped: cities only, not the country's own search again.
+      expect(starts[0]).toMatchObject({ companies: ['Acme'] })
+      expect(starts[1]).toMatchObject({ placesOnly: true })
+      expect(starts.filter((b) => b.companies?.length)).toHaveLength(1)
+
+      // Asked again the same day: not through them a second time.
+      asked = []
+      await searchPeople(filters, { listening: () => true })
+      expect(asked.filter((a) => a.method === 'POST').some((a) => a.body.companies?.length)).toBe(false)
+    })
+
     it('with Warm, a page that fills up offers Load more, which goes through the same companies again for the rest', async () => {
       const lately = new Date(Date.now() - 3 * 86_400_000).toISOString()
       recipients = [{ campaign_id: 1, contact_email: 'ada@acme.com', status: 'clicked', opened_at: lately, clicked_at: lately, sent_at: lately }]

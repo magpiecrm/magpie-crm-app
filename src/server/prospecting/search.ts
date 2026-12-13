@@ -828,11 +828,24 @@ const AHEAD_CURSOR = /^ahead:(\d+)$/
 /** After the last of them, the search carries on as any other, from its country's first cities. */
 const AFTER_AHEAD = 'places:0'
 
-/** The funded companies one round goes inside, from `cursor`, as warmRound's; then on to the ordinary search. */
-function aheadRound(companies: Array<{ ref: string; name: string }>, titles: number, cursor: string | null): PlacesPlan & { companies: Array<{ ref: string; name: string }> } {
+/**
+ * Searches that have been through the funded companies lately, by their position's key: a search
+ * that carries on from where its filters' last one stopped goes inside them first all the same,
+ * unless it has within the day (the host learns of new rounds daily). In memory, no company in it.
+ */
+const aheadDone = new Map<string, number>()
+const AHEAD_AGAIN_MS = 24 * 3_600_000
+
+/** For tests. */
+export function forgetAheadDone() {
+  aheadDone.clear()
+}
+
+/** The funded companies one round goes inside, from `cursor`, as warmRound's; then on to the ordinary search, at `after`. */
+function aheadRound(companies: Array<{ ref: string; name: string }>, titles: number, cursor: string | null, after: string): PlacesPlan & { companies: Array<{ ref: string; name: string }> } {
   const start = Math.min(Number(cursor?.match(AHEAD_CURSOR)?.[1] ?? 0), Math.max(0, companies.length - 1))
   const end = start + Math.max(MIN_WARM, Math.ceil(WARM_PER_SEARCH / Math.max(1, titles)))
-  return { places: [], placesOnly: start > 0, next: end < companies.length ? `ahead:${end}` : AFTER_AHEAD, companies: companies.slice(start, end) }
+  return { places: [], placesOnly: start > 0, next: end < companies.length ? `ahead:${end}` : after, companies: companies.slice(start, end) }
 }
 
 /**
@@ -1838,7 +1851,19 @@ async function verifiedFunnel(
   const aheadTargets = ahead.length ? ahead.map((c) => ({ ref: '', name: c.name })) : null
   const aheadByName = new Map<string, Signal[]>()
   for (const c of ahead) aheadByName.set(signalKey({ name: c.name })!, c.signals)
-  const goesAhead = (cursor: string | null) => Boolean(aheadTargets) && (cursor === null || AHEAD_CURSOR.test(cursor))
+  // A search carrying on from where its filters' last one stopped (not a page's own Load more) goes
+  // inside them first too, where it hasn't lately, and then takes up from where that one stopped.
+  const aheadFirst = Boolean(aheadTargets) && !input.cursor && (fromStart || !(Date.now() - (aheadDone.get(positionKey) ?? -Infinity) < AHEAD_AGAIN_MS))
+  const afterAhead = aheadFirst && start && !AHEAD_CURSOR.test(start) ? start : AFTER_AHEAD
+  // Only the search's first round starts on them unasked: `afterAhead` may be the very cursor it started from.
+  let aheadStarted = false
+  const goesAhead = (cursor: string | null) => {
+    if (!aheadTargets) return false
+    if (AHEAD_CURSOR.test(cursor ?? '')) return true
+    if (!aheadFirst || aheadStarted || cursor !== start) return false
+    aheadStarted = true
+    return true
+  }
   // Inside one company the host runs a single query and leaves cities out, so there are none to go through.
   // With Warm, each round goes inside a few of the warm companies instead.
   // Inside companies the host finds who this search has shown there again first, so it's asked past them.
@@ -1848,7 +1873,7 @@ async function verifiedFunnel(
       : warmTargetsHere
         ? { ...warmRound(warmTargetsHere, titleCount, cursor), skip: shownHashes.size }
         : goesAhead(cursor)
-          ? { ...aheadRound(aheadTargets!, titleCount, cursor), skip: shownHashes.size }
+          ? { ...aheadRound(aheadTargets!, titleCount, cursor, afterAhead), skip: shownHashes.size }
           : placesFor(input.country, titleCount, cursor)
   let plan = placesOf(start)
   // The cursor that gave `plan`: a full page inside companies goes through them again from it.
@@ -1973,12 +1998,14 @@ async function verifiedFunnel(
       // Inside companies (Warm's, or the one chosen), a page that filled up has left people there
       // unread: Load more goes through the same companies again (nobody shown twice) before
       // moving on, rather than on to the next few, or to nothing after the last.
-      const again = full && (input.company || plan.companies) ? (planCursor ?? (warmTargetsHere ? 'warm:0' : plan.companies ? 'ahead:0' : 'company:0')) : null
+      const again = full && (input.company || plan.companies) ? (warmTargetsHere || input.company ? (planCursor ?? (warmTargetsHere ? 'warm:0' : 'company:0')) : AHEAD_CURSOR.test(planCursor ?? '') ? planCursor : 'ahead:0') : null
       // A search that failed hasn't been through its cities: the next one takes them. Nor has
       // one an earlier page's cut-short batch filled, which leaves the next where it started.
       // A page only for people held (HELD_CURSOR) comes after the last of them.
       const next = input.cursor === HELD_CURSOR ? null : !ran ? roundStart : citiesSearched ? (again ?? plan.next) : start
       if (ran || next !== (input.cursor ?? null)) db.setSearchPosition(positionKey, next)
+      // Through the last of the funded companies: not again for a day.
+      if (wentAhead && citiesSearched && !AHEAD_CURSOR.test(next ?? '')) aheadDone.set(positionKey, Date.now())
       // Who's still waiting for their employer's signals is held for the next page, which shows those that pass.
       const signalsNotReady = waitingNow().length
       holdWaiting(positionKey, waitingNow(), webKinds)
