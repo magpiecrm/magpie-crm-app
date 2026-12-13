@@ -2258,6 +2258,36 @@ describe('the verified people search, through the funnel', () => {
       expect(asked.filter((a) => a.method === 'POST').some((a) => a.body.companies?.length)).toBe(false)
     })
 
+    it('with Raised funding, a search cut off inside the funded companies goes inside them again the next time', async () => {
+      const { forgetAheadDone } = await import('./search')
+      forgetAheadDone()
+      const raised = { kind: 'funding', label: 'Raised funding · Dec 2026', at: '2026-12-03', source: 'web' }
+      const atAcme = person('ana', 'https://acme.com', { company: { name: 'Acme', slug: 'acme', url: null, industry: null, sizeBand: '11-50', employees: 30, website: 'https://acme.com' } })
+      hostFinds([atAcme])
+      // An earlier search with these filters left its place among the cities.
+      await searchPeople({ titles: ['Founder'], country: 'United States', signals: ['funding'], count: 1, fromStart: true }, { listening: () => true })
+      const filters = { titles: ['Founder'], country: 'United States', signals: ['funding' as const] }
+      fundedAheadMock.mockImplementation(async () => [{ name: 'Acme', domain: null, signals: [raised] }])
+
+      // The host stops answering while the round inside Acme is running.
+      const up = globalThis.fetch
+      vi.stubGlobal('fetch', async (target: URL | string, init?: RequestInit) =>
+        String(target).includes('/v2/linkedin/people/searches') && (init?.method ?? 'GET') === 'GET' ? new Response('', { status: 502 }) : up(target, init),
+      )
+      asked = []
+      const cut = await searchPeople(filters, { listening: () => true })
+      expect(asked.filter((a) => a.method === 'POST')[0].body).toMatchObject({ companies: ['Acme'] })
+      expect(cut.items).toEqual([])
+      expect(cut.warnings.join(' ')).toMatch(/cut off before it finished/)
+
+      // Asked again once it's back: inside Acme first, as if the cut-off search hadn't been.
+      vi.stubGlobal('fetch', up)
+      asked = []
+      const again = await searchPeople(filters, { listening: () => true })
+      expect(asked.filter((a) => a.method === 'POST')[0].body).toMatchObject({ companies: ['Acme'] })
+      expect(again.items.map((p) => p.firstName)).toEqual(['ana'])
+    })
+
     it('with Warm, a page that fills up offers Load more, which goes through the same companies again for the rest', async () => {
       const lately = new Date(Date.now() - 3 * 86_400_000).toISOString()
       recipients = [{ campaign_id: 1, contact_email: 'ada@acme.com', status: 'clicked', opened_at: lately, clicked_at: lately, sent_at: lately }]

@@ -2013,8 +2013,9 @@ async function verifiedFunnel(
       // A page only for people held (HELD_CURSOR) comes after the last of them.
       const next = input.cursor === HELD_CURSOR ? null : !ran ? roundStart : citiesSearched ? (again ?? plan.next) : start
       if (ran || next !== (input.cursor ?? null)) db.setSearchPosition(positionKey, next)
-      // Through the last of the funded companies: not again for a day.
-      if (wentAhead && citiesSearched && !AHEAD_CURSOR.test(next ?? '')) aheadDone.set(positionKey, Date.now())
+      // Through the last of the funded companies: not again for a day. A search the host cut off
+      // partway hasn't been through them (it left its place where it started, not among them).
+      if (ran && wentAhead && citiesSearched && !AHEAD_CURSOR.test(next ?? '')) aheadDone.set(positionKey, Date.now())
       // Who's still waiting for their employer's signals is held for the next page, which shows those that pass.
       const signalsNotReady = waitingNow().length
       holdWaiting(positionKey, waitingNow(), webKinds)
