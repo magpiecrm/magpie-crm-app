@@ -134,6 +134,21 @@ describe('verifiedPeopleSearch', () => {
     expect(page.warnings[0]).toMatch(/busy/i)
   })
 
+  it('says so when the host stops answering partway, and keeps who it had found', async () => {
+    let i = 0
+    const pages: any[] = [{ status: 'running', found: 1, nextCursor: 1, people: [person()] }]
+    const cut = { start: async () => ({ id: 's1' }), poll: async () => pages[i++] ?? null, cancel: async () => {} }
+    const page = await verifiedPeopleSearch({ titles: ['Sales Manager'], count: 5 }, {}, { calls: cut as any, sleep: async () => {}, now: () => 1_000 })
+    expect(page.items).toHaveLength(1)
+    expect(page.warnings).toEqual(['The search was cut off before it finished. Search again to carry on.'])
+    expect(logSearch).toHaveBeenLastCalledWith(expect.objectContaining({ stop: 'source failed' }))
+    // With nobody found yet it isn't "no results".
+    const none = { start: async () => ({ id: 's1' }), poll: async () => null, cancel: async () => {} }
+    const empty = await verifiedPeopleSearch({ titles: ['Sales Manager'] }, {}, { calls: none as any, sleep: async () => {}, now: () => 1_000 })
+    expect(empty.items).toEqual([])
+    expect(empty.warnings.join(' ')).toMatch(/cut off before it finished, so this isn't everyone/)
+  })
+
   it('builds the host body from the filters (sizes mapped to liscrape bands)', async () => {
     let sent: any = null
     const c = { start: async (b: unknown) => { sent = b; return { id: 's1' } }, poll: async () => ({ status: 'done', found: 0, nextCursor: null, people: [] }) }

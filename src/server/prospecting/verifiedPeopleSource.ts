@@ -569,6 +569,8 @@ export async function verifiedPeopleSearch(
   let places = 0
   let rounds = 0
   let stop = 'time limit'
+  /** The host stopped answering while a batch was running, rather than not starting one. */
+  let cutOff = false
   let roundFound = 0
   let websiteFound = 0
   /** Left out for not matching the keyword, before anything else was done for them. */
@@ -659,6 +661,7 @@ export async function verifiedPeopleSearch(
         const page = await calls.poll(started.id, cursor).catch(() => null)
         if (!page) {
           stop = 'source failed'
+          cutOff = true
           break
         }
         status = page.status
@@ -752,6 +755,11 @@ export async function verifiedPeopleSearch(
     if (notReady) parts.push(stillChecking(notReady, input.signals ?? [], Boolean(kept.nextCursor)))
     else if (kept.nextCursor) parts.push('Load more carries on.')
     warnings.push(parts.join(' '))
+  }
+  // The host stopped answering partway (a restart there, the connection): said, so a short or empty
+  // page isn't read as nobody being there. Its place wasn't moved on, so searching again repeats it.
+  if (cutOff && !warnings.length) {
+    warnings.push(shown ? 'The search was cut off before it finished. Search again to carry on.' : "The search was cut off before it finished, so this isn't everyone. Search again in a moment.")
   }
   // A Load more that found nobody, with nothing after it: said, rather than the button just going.
   if (input.cursor && shown === 0 && !kept.nextCursor && !warnings.length) warnings.push("No more found: that's everyone this search finds.")
