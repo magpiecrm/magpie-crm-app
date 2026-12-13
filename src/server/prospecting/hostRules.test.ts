@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { DEFAULT_RULES, formatSharingOn, prospectingRules, refreshHostRules } from './hostRules'
+import { DEFAULT_RULES, formatSharingOn, hostCompaniesPerRound, prospectingRules, refreshHostRules } from './hostRules'
 
 const KEYS = ['PROSPECTING_MANAGED', 'SENDING_MANAGED', 'REACHER_URL', 'REACHER_SECRET'] as const
 const original = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]))
@@ -71,6 +71,25 @@ describe('host rules', () => {
     await refreshHostRules(reply({ rules: {}, inboxWarmup: { available: false, purchasable: { price: '£5', perDay: 20 } } }))
     delete process.env.SENDING_MANAGED
     expect(hostWarmupPurchase()).toBeNull()
+  })
+
+  it('say how many companies a round of a search goes inside, where the host searches each once for all the titles', async () => {
+    expect(hostCompaniesPerRound()).toBeNull()
+    await refreshHostRules(reply({ rules: {} }))
+    expect(hostCompaniesPerRound()).toBeNull()
+    await refreshHostRules(reply({ rules: {}, companiesPerRound: 25 }))
+    expect(hostCompaniesPerRound()).toBe(25)
+    // Never more than a request takes, and nothing that isn't a count.
+    await refreshHostRules(reply({ rules: {}, companiesPerRound: 400 }))
+    expect(hostCompaniesPerRound()).toBe(25)
+    for (const odd of ['25', 0, -3, null, Number.NaN]) {
+      await refreshHostRules(reply({ rules: {}, companiesPerRound: odd }))
+      expect(hostCompaniesPerRound()).toBeNull()
+    }
+    await refreshHostRules(reply({ rules: {}, companiesPerRound: 12.8 }))
+    expect(hostCompaniesPerRound()).toBe(12)
+    delete process.env.PROSPECTING_MANAGED
+    expect(hostCompaniesPerRound()).toBeNull()
   })
 
   it('keep the last answer when the host fails, and are never asked outside a hosted copy', async () => {

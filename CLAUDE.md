@@ -96,7 +96,10 @@ key), with the app's actions as tools.
     chosen goes first inside the companies the host already knows have raised
     (`companySignals.ts` `fundedCompaniesAhead`, `search.ts` `aheadRound`;
     company names and their signal only, kept ten minutes in memory), who
-    need no lookup, then carries on as any search. A signals ask also
+    need no lookup, then carries on as any search. A round inside companies
+    (those, or Warm's) takes three to ten, shared between the job titles,
+    or as many as the host says where it searches each company once for
+    all of them (`hostRules.ts` `hostCompaniesPerRound`). A signals ask also
     carries each company's LinkedIn page name where the search gave one
     (`signals.ts` `pageNameOf`), so a host can read its open jobs from
     LinkedIn's public job search. The

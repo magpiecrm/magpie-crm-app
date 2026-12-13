@@ -2213,6 +2213,24 @@ describe('the verified people search, through the funnel', () => {
       expect(asked.filter((a) => a.method === 'POST')[0].body).not.toHaveProperty('companies')
     })
 
+    it('goes inside as many companies a round as the host says, where it searches each once for all the titles', async () => {
+      const raised = { kind: 'funding', label: 'Raised funding · Dec 2026', at: '2026-12-03', source: 'web' }
+      fundedAheadMock.mockImplementation(async () => Array.from({ length: 30 }, (_, i) => ({ name: `Funded ${i}`, domain: null, signals: [raised] })))
+      hostFinds([])
+      const filters = { titles: ['Founder', 'Co-Founder', 'Owner', 'Chief Executive Officer', 'Managing Director'], signals: ['funding' as const], fromStart: true }
+      // Title by title, five titles share a round's searches between three companies.
+      await searchPeople(filters, { listening: () => true })
+      expect(asked.filter((a) => a.method === 'POST')[0].body.companies).toHaveLength(3)
+
+      ;(globalThis as any).__hostRules.companiesPerRound = 25
+      asked = []
+      await searchPeople(filters, { listening: () => true })
+      const first = asked.filter((a) => a.method === 'POST')[0].body
+      expect(first.companies).toHaveLength(25)
+      expect(first.companies[0]).toBe('Funded 0')
+      expect(first.titles).toHaveLength(5)
+    })
+
     it('with Raised funding, a search carrying on from where its last one stopped goes inside the funded companies first too, once a day', async () => {
       const { forgetAheadDone } = await import('./search')
       forgetAheadDone()

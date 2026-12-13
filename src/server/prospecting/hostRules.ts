@@ -46,6 +46,11 @@ interface HostAnswer {
   signals: boolean
   /** Small companies may be searched once with no job title (search.ts); on unless the host turns it off. */
   noTitleBatches: boolean
+  /**
+   * Companies one round of a verified search may go inside (search.ts warmRound), where the host
+   * searches each company once for all the job titles; null where it searches title by title.
+   */
+  companiesPerRound: number | null
   /** People are found by the host's web search of public LinkedIn profiles (webSource.ts) rather than SocialFetch's people search. */
   webPeopleSearch: boolean
   /** The host runs a verified people search (liscrape over OpenSERP): each person is confirmed against their live profile. Slower, streamed. */
@@ -215,6 +220,21 @@ export function noTitleBatches(): boolean {
   return g.__hostRules?.noTitleBatches !== false
 }
 
+/** Most companies a host's request takes (the cloud's liscrapeSource.ts MAX_COMPANIES). */
+const MAX_COMPANIES_PER_ROUND = 25
+
+function perRoundFrom(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 1 ? Math.min(MAX_COMPANIES_PER_ROUND, Math.floor(v)) : null
+}
+
+/**
+ * How many companies a round of a verified search goes inside, where the host has said: it
+ * searches each once for all the job titles, so a round holds far more than title by title.
+ */
+export function hostCompaniesPerRound(): number | null {
+  return env.prospectingManaged() ? (g.__hostRules?.companiesPerRound ?? null) : null
+}
+
 export function profileLookupsFree(): boolean {
   return env.prospectingManaged() && g.__hostRules?.profileLookupsFree === true
 }
@@ -253,6 +273,7 @@ export async function refreshHostRules(fetchImpl: typeof fetch = fetch): Promise
       webSearch: body?.webSearch === true,
       signals: body?.signals === true,
       noTitleBatches: body?.noTitleBatches !== false,
+      companiesPerRound: perRoundFrom(body?.companiesPerRound),
       webPeopleSearch: body?.peopleSearch === 'web',
       verifiedPeopleSearch: body?.verifiedPeopleSearch === true,
       inboxWarmup: inboxWarmupFrom(body?.inboxWarmup),

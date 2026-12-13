@@ -12,7 +12,7 @@ import { hasConfirmedFormat, isKnownCatchAll, isKnownNoMail, isKnownSilent, surn
 import { FINDER_VERSION, unverifiableEntries } from './unverifiable'
 import { guessesChangedFor } from './patterns'
 import { sharedCatchAll, sharedCatchAllVerdicts, type SharedVerdict } from './sharedCatchAll'
-import { noTitleBatches } from './hostRules'
+import { hostCompaniesPerRound, noTitleBatches } from './hostRules'
 import { companyNamer, companyPageReader, companyWebsite, findCompanyByName, isCompanyName, plainlySameCompany } from './companies'
 import { findCompanySite, knownToHaveNoSite } from './companySite'
 import { isPlatformDomain } from './platformDomains'
@@ -814,11 +814,20 @@ const WARM_PER_SEARCH = 10
 const MIN_WARM = 3
 const WARM_CURSOR = /^warm:(\d+)$/
 
+/**
+ * Companies one round goes inside. The host searches each once per job title, so they're shared
+ * between the titles (three for five titles); where it searches a company once for all of them
+ * (hostCompaniesPerRound), a round takes as many as the host says, whatever the titles.
+ */
+function companiesPerRound(titles: number): number {
+  return hostCompaniesPerRound() ?? Math.max(MIN_WARM, Math.ceil(WARM_PER_SEARCH / Math.max(1, titles)))
+}
+
 /** The warm companies one round of a verified search goes inside, from `cursor`, like searchPlaces.ts placesFor's cities. */
 function warmRound(companies: Array<{ ref: string; name: string }>, titles: number, cursor: string | null): PlacesPlan & { companies: Array<{ ref: string; name: string }> } {
   const from = Number(cursor?.match(WARM_CURSOR)?.[1] ?? 0)
   const start = from < companies.length ? from : 0
-  const end = start + Math.max(MIN_WARM, Math.ceil(WARM_PER_SEARCH / Math.max(1, titles)))
+  const end = start + companiesPerRound(titles)
   // placesOnly: a later search, the first companies having been searched.
   return { places: [], placesOnly: start > 0, next: end < companies.length ? `warm:${end}` : null, companies: companies.slice(start, end) }
 }
@@ -844,7 +853,7 @@ export function forgetAheadDone() {
 /** The funded companies one round goes inside, from `cursor`, as warmRound's; then on to the ordinary search, at `after`. */
 function aheadRound(companies: Array<{ ref: string; name: string }>, titles: number, cursor: string | null, after: string): PlacesPlan & { companies: Array<{ ref: string; name: string }> } {
   const start = Math.min(Number(cursor?.match(AHEAD_CURSOR)?.[1] ?? 0), Math.max(0, companies.length - 1))
-  const end = start + Math.max(MIN_WARM, Math.ceil(WARM_PER_SEARCH / Math.max(1, titles)))
+  const end = start + companiesPerRound(titles)
   return { places: [], placesOnly: start > 0, next: end < companies.length ? `ahead:${end}` : after, companies: companies.slice(start, end) }
 }
 
