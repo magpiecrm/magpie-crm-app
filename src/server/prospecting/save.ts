@@ -14,8 +14,8 @@ import type { FinderDeps, FindResult } from './emailFinder'
 import { findEmailCounted } from './findEmailCounted'
 import { recordFinderStats } from './finderStats'
 import { isPacing } from './proxyRouter'
-import { emailHash, hashesFor, isSuppressed, profileHash } from './suppression'
-import { bucketTop, handsOver, ProfileUnconfirmed, type CompanySource, type EmailStatus, type LookupOutcome, type PeopleSource, type PersonResult } from './types'
+import { emailHash, hashesFor, isSuppressed, personHash } from './suppression'
+import { bucketTop, handsOver, originOf, ProfileUnconfirmed, type CompanySource, type EmailStatus, type LookupOutcome, type PeopleSource, type PersonResult, contactSourceOf } from './types'
 import { recordLookup, recordUsage } from '../usage'
 import { noteSearchLookup } from './searchLog'
 import { remaining } from '../allowance'
@@ -182,7 +182,7 @@ async function processPerson(
     if (isSuppressed(hashesFor({ ...person, domain }), suppressed)) return { ...base, status: 'suppressed' }
     if (!domain) {
       recordLookup('noDomain')
-      void noteSearchLookup(person.searchId, 'noDomain', { source: how.source, check: person.mailCheck, website: person.fromWebsite })
+      void noteSearchLookup(person.searchId, 'noDomain', { source: how.source, check: person.mailCheck, website: person.fromWebsite, origin: originOf(person) })
       return {
         ...base,
         status: 'no_domain',
@@ -212,7 +212,7 @@ async function processPerson(
   if (found.outcome) {
     recordLookup(found.outcome)
     if (looked) void recordFinderStats(person, found as FindResult, headcount)
-    void noteSearchLookup(person.searchId, found.outcome, { source: how.source, check: person.mailCheck, website: person.fromWebsite })
+    void noteSearchLookup(person.searchId, found.outcome, { source: how.source, check: person.mailCheck, website: person.fromWebsite, origin: originOf(person) })
   }
   // Nothing handed over, for a reason no retry changes: remembered, so later
   // searches can leave them out (unverifiable.ts).
@@ -252,7 +252,7 @@ async function processPerson(
 
   deps.db.setContactProspectFields(found.email, {
     // `shared`: the email came from the host's shared database, so this contact is never contributed back to it.
-    source: held ? 'shared' : person.fromWebsite ? 'website' : person.source,
+    source: held ? 'shared' : contactSourceOf(person),
     email_status: found.status,
     notice_status: 'pending',
     ...profile,
@@ -261,8 +261,8 @@ async function processPerson(
   })
   deps.db.addDisclosure({
     contact_hash: emailHash(found.email),
-    profile_hash: profileHash(person.profileUrl),
-    sources: [person.fromWebsite ? 'website' : person.source],
+    profile_hash: personHash(person.profileUrl),
+    sources: [contactSourceOf(person)],
     event: 'saved',
     notice_status: 'pending',
   })

@@ -12,7 +12,7 @@
 // disclosure log): never the name, URL or address, and never shared.
 
 import type { db as Db } from '../db'
-import { profileHash } from './suppressionHash'
+import { personHash } from './suppressionHash'
 import type { LookupOutcome } from './types'
 
 // `formatConfirmed` only reaches here when such guesses are withheld.
@@ -32,7 +32,7 @@ const fresh = <T extends { created_at: string }>(entries: T[], now: number) => e
 /** Remembers the person when the lookup ended for good; true if it did. */
 export function rememberIfUnverifiable(profileUrl: string, outcome: LookupOutcome, store: Store, now = new Date()): boolean {
   if (!DEFINITE.has(outcome)) return false
-  const hash = profileHash(profileUrl)
+  const hash = personHash(profileUrl)
   if (!hash) return false
   const kept = fresh(store.getUnverifiable(), now.getTime()).filter((e) => e.hash !== hash)
   store.setUnverifiable([...kept, { hash, outcome, created_at: now.toISOString(), finder: FINDER_VERSION }])

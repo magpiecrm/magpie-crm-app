@@ -60,6 +60,30 @@ describe('a company’s website from a web search', () => {
     expect(siteFromResults('EcoMotive', others.slice(1))).toBe('ecomotive.biz')
   })
 
+  it('takes a group’s site for one of its branches, when the page says the whole name', () => {
+    const group = result('https://www.ramsayhealth.co.uk/hospitals/west-midlands-hospital', 'West Midlands Hospital, Halesowen - Ramsay Health')
+    expect(siteFromResults('Ramsay West Midlands', [group])).toBe('ramsayhealth.co.uk')
+    expect(siteFromResults('Nuffield Health The Manor Hospital', [result('https://www.nuffieldhealth.com/hospitals/oxford', 'About us, The Manor Hospital, Oxford | Nuffield Health')])).toBe('nuffieldhealth.com')
+    // Not a namesake further down, a page that doesn't say all of it, or a first word anyone could have.
+    const namesake = result('https://www.ramsayrubber.com/contact', 'Contact Us | West Midlands | Ramsay Rubber')
+    expect(siteFromResults('Ramsay West Midlands', [result('https://a.example/'), result('https://b.example/'), namesake])).toBeNull()
+    expect(siteFromResults('Ramsay West Midlands', [result('https://www.ramsayhealth.co.uk/', 'Ramsay Health Care UK')])).toBeNull()
+    expect(siteFromResults('Royal Garden Rooms', [result('https://www.royalmail.com/', 'Royal Mail garden rooms')])).toBeNull()
+  })
+
+  it('takes an NHS body’s own domain, by its full name or its initials, and never the health service’s own sites', () => {
+    expect(siteFromResults('Leeds Teaching Hospitals NHS Trust', [result('https://www.leedsth.nhs.uk/', 'Home - Leeds Teaching Hospitals NHS Trust')])).toBe('leedsth.nhs.uk')
+    expect(siteFromResults('BHRUT (NHS)', [result('https://www.bhrhospitals.nhs.uk/', 'Home | BHR Hospitals')])).toBe('bhrhospitals.nhs.uk')
+    expect(siteFromResults('GGC&C NHS Trust', [result('https://www.nhsggc.scot/', 'Home - NHSGGC')])).toBe('nhsggc.scot')
+    expect(siteFromResults('NHS Lothian', [result('https://services.nhslothian.scot/', 'Our Services - NHS Lothian')])).toBe('nhslothian.scot')
+    const everyone = result('https://www.nhs.uk/services/trusts/overview', 'Leeds Teaching Hospitals NHS Trust - NHS')
+    expect(siteFromResults('Leeds Teaching Hospitals NHS Trust', [everyone])).toBeNull()
+    expect(siteFromResults('NHS', [result('https://www.nhs.uk/', 'NHS website for England'), result('https://www.england.nhs.uk/', 'NHS England')])).toBeNull()
+    // Initials on a domain that isn't the NHS's, or that doesn't carry them, aren't enough.
+    expect(siteFromResults('BHRUT (NHS)', [result('https://www.bhrgroup.com/', 'BHR Group')])).toBeNull()
+    expect(siteFromResults('BHRUT (NHS)', [result('https://www.leedsth.nhs.uk/', 'Home')])).toBeNull()
+  })
+
   it('says what kind of miss a search was, without the name', () => {
     const linkedin = result('https://uk.linkedin.com/company/tinderbox-research', 'Tinderbox Research | LinkedIn')
     expect(whyNoSite('Tinderbox Research Ltd', [])).toBe('no results (2-word name, legal form, 0 results)')

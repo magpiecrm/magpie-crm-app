@@ -58,6 +58,17 @@ export const PEOPLE: FakePerson[] = COMPANIES.flatMap((c, ci) =>
   }),
 )
 
+/**
+ * Someone a company register names and no profile does: the host's registry route finds her (a search for a
+ * "Managing Director", a title nobody in PEOPLE has), with the register's page as her link.
+ */
+export const REGISTER_PERSON = { first: 'Wren', last: 'Hadley', role: 'Director', companyId: '9100001', address: 'wren.hadley@copperwick.test' }
+export const REGISTER_TITLE = 'Managing Director'
+export const REGISTER_PAGE = 'https://find-and-update.company-information.service.gov.uk/company/09100001'
+
+/** Someone a press page names and no profile does: the host's web title route finds him, with that page as his link. */
+export const WEB_PAGE_PERSON = { first: 'Ellis', last: 'Thorne', title: 'Head of Partnerships', companyId: '9100002', address: 'ethorne@bramblefield.test', page: 'https://news.example.test/bramblefield-appoints-head-of-partnerships' }
+
 export const companyById = (id: string) => COMPANIES.find((c) => c.id === id)
 export const companyByDomain = (domain: string) => COMPANIES.find((c) => c.domain === domain.toLowerCase())
 export const companyBySlug = (slug: string) => COMPANIES.find((c) => c.slug === slug.toLowerCase() || c.id === slug)
@@ -88,5 +99,6 @@ export function verdict(address: string): 'safe' | 'invalid' | 'risky' | 'unknow
   if (!c) return domain?.endsWith('.test') ? 'invalid' : 'unknown'
   if (c.format === 'catch-all') return 'risky'
   if (c.format === 'no-mx') return 'invalid'
+  if (address.toLowerCase() === REGISTER_PERSON.address || address.toLowerCase() === WEB_PAGE_PERSON.address) return 'safe'
   return PEOPLE.some((p) => p.companyId === c.id && realAddress(p) === address.toLowerCase()) ? 'safe' : 'invalid'
 }

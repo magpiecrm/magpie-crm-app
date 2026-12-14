@@ -34,7 +34,7 @@ import { classifySeniority } from './seniority'
 import { logSearch, newSearchId } from './searchLog'
 import { HELD_CURSOR, stillChecking } from './signals'
 import type { PlacesPlan } from './searchPlaces'
-import { HEADCOUNT_BUCKETS, type HeadcountBucket, type Page, type PeopleFilters, type PersonResult } from './types'
+import { HEADCOUNT_BUCKETS, PERSON_ORIGINS, originOf, type HeadcountBucket, type Page, type PeopleFilters, type PersonResult } from './types'
 
 /** How long to keep polling one search before returning what it has. */
 const MAX_WAIT_MS = 7 * 60_000
@@ -186,6 +186,10 @@ interface HostPerson {
   titleVerified: boolean
   /** Found on their company's website rather than a profile (the host's sitefounders). */
   fromWebsite?: boolean
+  /** The search's keyword is on what the host read of them: their profile, their job, or their employer's name or industry. */
+  keywordFound?: boolean
+  /** Where the host found them, when it says: its routes beyond profiles (website, registry, web). */
+  origin?: string
   country: string | null
   company: { name: string; slug: string | null; url: string | null; industry: string | null; sizeBand: string | null; employees: number | null; website: string | null } | null
 }
@@ -194,6 +198,8 @@ interface HostPerson {
 function mapPerson(row: HostPerson, searchId: string): PersonResult {
   const [firstName, lastName] = splitName(row.name)
   const c = row.company
+  // A host that names no origin still marks its website people.
+  const origin = PERSON_ORIGINS.find((o) => o === row.origin) ?? (row.fromWebsite ? 'website' : null)
   return {
     profileUrl: row.profileUrl,
     firstName,
@@ -211,7 +217,7 @@ function mapPerson(row: HostPerson, searchId: string): PersonResult {
     // liscrape already confirmed the employer against the live profile, so saving needn't pay to look it up again.
     // Someone found on a company's own site has no profile to look up, and works where the site says.
     profileChecked: true,
-    ...(row.fromWebsite ? { fromWebsite: true } : {}),
+    ...(origin ? { fromWebsite: true, origin } : {}),
     ...(c?.sizeBand ? { companySize: bandToBucket(c.sizeBand) } : {}),
     ...(c ? {} : { noCompany: true }),
     searchId,
@@ -225,6 +231,10 @@ interface HostStats {
   siteIgnored: number
   candidates: number
   rejected: Record<string, number>
+  /** The proxy data the search has used so far, as the host reckons it: what the search cost. */
+  bytes?: number
+  /** The same by where the host looked, from a host that looks in more than one place (its source router). */
+  bySource?: Record<string, { bytes?: number }>
 }
 
 interface HostPage {
@@ -241,6 +251,16 @@ interface HostCalls {
   cancel?: (id: string) => Promise<unknown>
 }
 
+/** Each place's data from two sets of stats, added or (`sign` -1) the second taken from the first. */
+function sourceBytes(a: HostStats, b: HostStats, sign: 1 | -1): Record<string, { bytes: number }> | undefined {
+  if (!a.bySource && !b.bySource) return undefined
+  const out: Record<string, { bytes: number }> = {}
+  for (const source of new Set([...Object.keys(a.bySource ?? {}), ...Object.keys(b.bySource ?? {})])) {
+    out[source] = { bytes: Math.max(0, (a.bySource?.[source]?.bytes ?? 0) + sign * (b.bySource?.[source]?.bytes ?? 0)) }
+  }
+  return out
+}
+
 function addStats(a: HostStats | null, b: HostStats | null): HostStats | null {
   if (!a || !b) return a ?? b
   const rejected = { ...a.rejected }
@@ -251,6 +271,8 @@ function addStats(a: HostStats | null, b: HostStats | null): HostStats | null {
     siteIgnored: a.siteIgnored + b.siteIgnored,
     candidates: a.candidates + b.candidates,
     rejected,
+    bytes: (a.bytes ?? 0) + (b.bytes ?? 0),
+    bySource: sourceBytes(a, b, 1),
   }
 }
 
@@ -265,6 +287,8 @@ function subStats(a: HostStats | null, b: HostStats | null): HostStats | null {
     siteIgnored: Math.max(0, a.siteIgnored - b.siteIgnored),
     candidates: Math.max(0, a.candidates - b.candidates),
     rejected,
+    bytes: Math.max(0, (a.bytes ?? 0) - (b.bytes ?? 0)),
+    bySource: sourceBytes(a, b, -1),
   }
 }
 
@@ -275,6 +299,8 @@ function statCounts(stats: HostStats | null): Record<string, number> {
     serpErrors: stats.engineErrors,
     serpSiteIgnored: stats.siteIgnored,
     candidates: stats.candidates,
+    ...(stats.bytes ? { hostBytes: stats.bytes } : {}),
+    ...Object.fromEntries(Object.entries(stats.bySource ?? {}).map(([source, s]) => [`bytes.${source}`, s.bytes ?? 0])),
     ...Object.fromEntries(Object.entries(stats.rejected ?? {}).map(([why, n]) => [`rejected: ${why}`, n])),
   }
 }
@@ -531,6 +557,7 @@ export async function verifiedPeopleSearch(
   const sizes = [...new Set((input.companySizes ?? []).flatMap((b) => BUCKET_TO_BANDS[b] ?? []))]
   // Applied here rather than by the host, so more are asked for (only ever a ceiling).
   const matchesKeyword = keywordFilter(input.keyword)
+  const keyword = matchesKeyword ? (input.keyword ?? '').trim().slice(0, 60) : ''
   const askedPerShown = matchesKeyword || input.signals?.some((k) => k === 'hiring' || k === 'funding') ? ASKED_PER_SHOWN_FILTERED : ASKED_PER_SHOWN
   const body = () => {
     // Inside one company, or the batch of companies this round searches (Warm).
@@ -538,6 +565,9 @@ export async function verifiedPeopleSearch(
     return {
       titles,
       locations: input.country?.trim() ? [input.country.trim()] : [],
+      // The host puts it in its own searches, so it finds people the keyword fits rather than everyone with the title
+      // (one that doesn't take a keyword yet ignores it, and the filter below does all the work, as before).
+      ...(keyword ? { keyword } : {}),
       // Inside companies: the host names each in the query and keeps only those whose live
       // employer is one of them (by name or company page), so their industry, size and website don't apply.
       ...(inside
@@ -573,6 +603,7 @@ export async function verifiedPeopleSearch(
   let cutOff = false
   let roundFound = 0
   let websiteFound = 0
+  const foundBy: Record<string, number> = {}
   /** Left out for not matching the keyword, before anything else was done for them. */
   let noKeyword = 0
 
@@ -616,7 +647,9 @@ export async function verifiedPeopleSearch(
     let status = !earlier || earlier.running ? 'running' : 'done'
     let outOfTime = false
     roundFound = 0
-    // Wait for the end of the batch: they only take the room those with a live profile leave.
+    // People read off a company's website wait for the end of the batch: they only take the room those with a
+    // live profile leave. Not those a register names, who come in the order the host sent them: the host's
+    // router started that route because it expected more of it.
     const fromWebsite: PersonResult[] = []
     stop = 'time limit'
     /** Counts what the host has done so far, and sorts out who's new. */
@@ -629,13 +662,15 @@ export async function verifiedPeopleSearch(
       for (const row of page.people) {
         if (!row?.profileUrl || seen.has(row.profileUrl)) continue
         seen.add(row.profileUrl)
-        if (matchesKeyword && !matchesKeyword(row)) {
+        // Kept where the host found the keyword on what it read of them (their profile's own words, which never come here), or where it's in what did come.
+        if (matchesKeyword && !row.keywordFound && !matchesKeyword(row)) {
           noKeyword++
           continue
         }
         const person = mapPerson(row, searchId)
-        ;(person.fromWebsite ? fromWebsite : fresh).push(person)
+        ;(person.fromWebsite && person.origin !== 'registry' ? fromWebsite : fresh).push(person)
         if (person.fromWebsite) websiteFound++
+        foundBy[originOf(person)] = (foundBy[originOf(person)] ?? 0) + 1
       }
       return fresh
     }
@@ -737,8 +772,15 @@ export async function verifiedPeopleSearch(
   const shown = usable()
   const onWebsites = items.filter((p) => p.fromWebsite)
   const websiteCounts: Record<string, number> = websiteFound ? { websiteFound, websiteShown: onWebsites.filter((p) => !funnel.hidden(p)).length, websiteHidden: onWebsites.filter(funnel.hidden).length } : {}
+  // The same split for every place the host looks, so its routes can be compared (found, shown and charged, hidden).
+  const byOrigin: Record<string, number> = {}
+  for (const [origin, n] of Object.entries(foundBy)) byOrigin[`found.${origin}`] = n
+  for (const p of items) {
+    const key = `${funnel.hidden(p) ? 'hidden' : 'shown'}.${originOf(p)}`
+    byOrigin[key] = (byOrigin[key] ?? 0) + 1
+  }
   const carried: Record<string, number> = { ...(heldOver ? { heldOver } : {}), ...(cutShort && funnel.at ? { leftFinishing: 1 } : {}) }
-  const counts = { hits: found, shown, rounds, places, ...(matchesKeyword ? { noKeyword } : {}), ...kept.counts, prospectCredits: shown, ...websiteCounts, ...carried, ...statCounts(stats) }
+  const counts = { hits: found, shown, rounds, places, ...(matchesKeyword ? { noKeyword } : {}), ...kept.counts, prospectCredits: shown, ...websiteCounts, ...byOrigin, ...carried, ...statCounts(stats) }
   const details = noKeyword
     ? [`${noKeyword} ${noKeyword === 1 ? 'person was' : 'people were'} left out because the keyword isn't in ${noKeyword === 1 ? 'their job title, their employer’s name or its industry' : 'their job titles, their employers’ names or industries'}.`, ...kept.details]
     : kept.details

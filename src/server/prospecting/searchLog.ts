@@ -44,6 +44,8 @@ export interface SearchLogEntry {
   lookupsByCheck?: Record<string, Partial<Record<LookupOutcome, number>>>
   /** The same again, for the people it found on a company's website alone. */
   lookupsFromWebsite?: Partial<Record<LookupOutcome, number>>
+  /** And by where the person was found (types.ts originOf): linkedin, website, registry or web. */
+  lookupsByOrigin?: Record<string, Partial<Record<LookupOutcome, number>>>
 }
 
 interface LookupHow {
@@ -51,6 +53,8 @@ interface LookupHow {
   check?: string
   /** The person was found on their company's website. */
   website?: boolean
+  /** Where the person was found (types.ts originOf). */
+  origin?: string
 }
 
 /** Lookups for a search still running, which has no line yet: a slow one's people get revealed as they show. Outcomes and categories only. */

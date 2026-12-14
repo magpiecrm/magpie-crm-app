@@ -22,14 +22,14 @@ const person = (over: Record<string, unknown> = {}) => ({
 })
 
 /** A host transport that yields `pages` of poll responses in order, then 'done'. */
-function calls(pages: Array<{ found: number; nextCursor: number | null; people: any[] }>) {
+function calls(pages: Array<{ found: number; nextCursor: number | null; people: any[]; stats?: any }>) {
   let i = 0
   return {
     start: async () => ({ id: 's1' }),
     poll: async () => {
       const p = pages[i] ?? { found: pages.at(-1)?.found ?? 0, nextCursor: null, people: [] }
       i++
-      return { status: i >= pages.length ? 'done' : 'running', found: p.found, nextCursor: p.nextCursor, people: p.people }
+      return { status: i >= pages.length ? 'done' : 'running', found: p.found, nextCursor: p.nextCursor, people: p.people, ...('stats' in p ? { stats: p.stats } : {}) }
     },
   }
 }
@@ -107,6 +107,43 @@ describe('verifiedPeopleSearch', () => {
       expect(logSearch).toHaveBeenLastCalledWith(expect.objectContaining({ counts: expect.objectContaining({ websiteFound: 3, websiteShown: 1, websiteHidden: 1 }) }))
     })
 
+    it('logs what the host says the search used of its data, in all and by where it looked', async () => {
+      const stats = { searches: 3, engineErrors: 0, siteIgnored: 0, candidates: 9, rejected: {}, bytes: 5_000, bySource: { linkedin: { bytes: 4_000 }, registry: { bytes: 1_000 } } }
+      const c = calls([{ found: 1, nextCursor: 1, people: [profile('one')], stats }])
+      await verifiedPeopleSearch({ titles: ['Founder'], count: 1 }, {}, deps(c))
+      expect(logSearch).toHaveBeenLastCalledWith(expect.objectContaining({ counts: expect.objectContaining({ hostBytes: 5_000, 'bytes.linkedin': 4_000, 'bytes.registry': 1_000 }) }))
+    })
+
+    it('are counted by where the host found them, a register or a web page as well', async () => {
+      const from = (name: string, origin: string) => person({ profileUrl: `https://register.example/company/1#${name}`, name: `A ${name}`, titleVerified: false, origin })
+      const dead: VerifiedFunnel = {
+        prepare: async (people) => people.map((p) => (p.lastName === 'reg2' ? { ...p, catchAll: true } : p)),
+        hidden: (p: PersonResult) => Boolean(p.catchAll),
+        findableFirst: (people) => people,
+        plan: { places: [], placesOnly: false },
+        nextRound: () => false,
+        finish: () => ({ counts: {}, usage: {}, details: [], resumed: false, nextCursor: null }),
+      }
+      const c = calls([{ found: 5, nextCursor: 5, people: [profile('one'), site('web1'), from('reg1', 'registry'), from('reg2', 'registry'), from('page1', 'web')] }])
+      const page = await verifiedPeopleSearch({ titles: ['Founder'], count: 10 }, {}, { ...deps(c), funnel: dead })
+      // Each has no profile to look up, whatever the host called its origin.
+      expect(page.items.find((p) => p.lastName === 'reg1')).toMatchObject({ origin: 'registry', fromWebsite: true, profileChecked: true })
+      expect(page.items.find((p) => p.lastName === 'one')?.origin).toBeUndefined()
+      expect(logSearch).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          counts: expect.objectContaining({ 'found.linkedin': 1, 'found.website': 1, 'found.registry': 2, 'found.web': 1, 'shown.linkedin': 1, 'shown.registry': 1, 'hidden.registry': 1, 'shown.web': 1 }),
+        }),
+      )
+    })
+
+    it("someone a register names doesn't wait behind the profiles as website people do", async () => {
+      const reg = person({ profileUrl: 'https://register.example/company/1#a-reg', name: 'A reg', titleVerified: false, origin: 'registry' })
+      const c = calls([{ found: 4, nextCursor: 4, people: [site('web1'), reg, profile('one'), profile('two')] }])
+      const page = await verifiedPeopleSearch({ titles: ['Founder'], count: 2 }, {}, deps(c))
+      // A page of two: the register's person and the first profile, in the host's order; the website person had no room left.
+      expect(page.items.map((p) => p.lastName)).toEqual(['reg', 'one'])
+    })
+
     it('still come through when the search runs out of time', async () => {
       let t = 0
       const c = { start: async () => ({ id: 's1' }), poll: async () => ({ status: 'running', found: 1, nextCursor: 1, people: [site('web1')] }), cancel: async () => {} }
@@ -181,7 +218,25 @@ describe('verifiedPeopleSearch', () => {
     await run({ keyword: 'software' })
     await run({ signals: ['hiring'] })
     await run({ signals: ['warm'] })
-    expect(bodies.map((b) => [b.limit, 'keyword' in b, 'signals' in b])).toEqual([[80, false, false], [80, false, false], [40, false, false]])
+    // The keyword goes to the host too, for its own searches; signals never do.
+    expect(bodies.map((b) => [b.limit, b.keyword, 'signals' in b])).toEqual([[80, 'software', false], [80, undefined, false], [40, undefined, false]])
+  })
+
+  it('keeps someone the host found the keyword on, though it is in nothing that came here', async () => {
+    const c = calls([
+      {
+        found: 3,
+        nextCursor: 3,
+        people: [
+          person({ profileUrl: 'https://x/in/a', name: 'A One', title: 'Founder', keywordFound: true, company: { name: 'Larkspur', slug: 'larkspur', url: null, industry: null, sizeBand: null, employees: null, website: null } }),
+          person({ profileUrl: 'https://x/in/b', name: 'B Two', title: 'Founder', company: { name: 'Larkspur', slug: 'larkspur', url: null, industry: null, sizeBand: null, employees: null, website: null } }),
+          person({ profileUrl: 'https://x/in/c', name: 'C Three', title: 'Founder', company: { name: 'Fintech Works', slug: 'fw', url: null, industry: null, sizeBand: null, employees: null, website: null } }),
+        ],
+      },
+    ])
+    const page = await verifiedPeopleSearch({ titles: ['Founder'], keyword: 'fintech', count: 5 }, {}, deps(c))
+    expect(page.items.map((p) => p.lastName)).toEqual(['One', 'Three'])
+    expect(logSearch).toHaveBeenLastCalledWith(expect.objectContaining({ counts: expect.objectContaining({ noKeyword: 1 }) }))
   })
 
   it('leaves out, before the funnel, people the keyword is in nothing of, and says so when the page is short', async () => {

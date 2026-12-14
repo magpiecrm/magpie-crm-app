@@ -12,7 +12,7 @@ import { join } from 'path'
 import type { Browser, Locator, Page } from '@playwright/test'
 import { expect, test, watch } from './fixtures'
 import { unique } from './helpers'
-import { PEOPLE, companyById, realAddress, verdict, type FakePerson } from '../stack/fixtures'
+import { PEOPLE, REGISTER_PAGE, REGISTER_PERSON, REGISTER_TITLE, WEB_PAGE_PERSON, companyById, realAddress, verdict, type FakePerson } from '../stack/fixtures'
 import { readState, stackDir } from '../stack/state'
 import { createViewOnlyToken } from '../../src/server/signInLink'
 import { VIEW_ONLY_REFUSED_EVENT } from '../../src/viewOnly'
@@ -580,6 +580,89 @@ test.describe('P3 save people to a list', () => {
     await expect(choices.getByRole('option', { name: 'Prospect search', exact: true })).toBeVisible()
     await choices.getByRole('option', { name: 'Prospect search', exact: true }).click()
     await expect(page.getByRole('main').getByRole('cell', { name: realAddress(target)!, exact: true })).toBeVisible()
+    expect(problems()).toEqual([])
+  })
+})
+
+test.describe('P7 people from a company register', () => {
+  test("an owner's title shows someone the register names, with its page as her link; her email reveals, and saved she's found by the register", async ({ page, problems, host }) => {
+    test.setTimeout(4 * 60_000)
+    const who = `${REGISTER_PERSON.first} ${REGISTER_PERSON.last}`
+    await page.goto('/collection/prospect-search')
+    await page.waitForLoadState('networkidle')
+    const form = page.locator('form').first()
+    const titles = form.getByRole('textbox', { name: 'Job titles' })
+    await titles.fill(REGISTER_TITLE)
+    await titles.press('Enter')
+    await untilSearched(page, () => form.getByRole('button', { name: 'Search people' }).click())
+
+    const row = resultRows(page).filter({ hasText: who })
+    await expect(row).toHaveCount(1)
+    // Her role as the register gives it, her company, and the register's page rather than a profile.
+    await expect(row.locator('td').nth(2)).toContainText(REGISTER_PERSON.role)
+    await expect(row.locator('td').nth(4)).toContainText(companyById(REGISTER_PERSON.companyId)!.name)
+    const link = row.getByRole('link').first()
+    await expect(link).toHaveAttribute('href', new RegExp(`^${REGISTER_PAGE.replace(/[.]/g, '\\.')}#`))
+    await expect(link).toHaveAttribute('title', /company register/i)
+
+    await row.getByRole('button', { name: 'Reveal email' }).click()
+    const email = row.locator('td').nth(6)
+    await expect(email.getByText('Verified', { exact: true })).toBeVisible({ timeout: 120_000 })
+    expect((await email.innerText()).match(/[^\s@]+@[^\s@]+/g)).toEqual([REGISTER_PERSON.address])
+
+    await row.getByRole('checkbox').check()
+    const { dialog } = await saveToNewList(page, 1, 'P7 register')
+    await expect(dialog.getByText(/Saved|Already a contact, added to list/).first()).toBeVisible({ timeout: 120_000 })
+    await dialog.getByRole('button', { name: 'Done' }).click()
+    // Nobody found on a register goes to the host's shared database.
+    const sent = (await host.log('/v1/pool/contribute')).flatMap((c) => c.body?.people ?? [])
+    expect(sent.some((p: { email?: string }) => p.email === REGISTER_PERSON.address)).toBe(false)
+
+    await page.goto('/marketing/contacts')
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('button', { name: 'Add a filter' }).click()
+    await page.getByRole('menuitem', { name: 'Found by' }).click()
+    await page.getByRole('combobox', { name: 'Found by value' }).click()
+    await page.getByRole('listbox', { name: 'Found by value' }).getByRole('option', { name: 'Company register', exact: true }).click()
+    await expect(page.getByRole('main').getByRole('cell', { name: REGISTER_PERSON.address, exact: true })).toBeVisible()
+    expect(problems()).toEqual([])
+  })
+})
+
+test.describe('P8 people a web page names', () => {
+  test('a job title shows someone a press page names, with that page as his link; saved, he is found by a web page', async ({ page, problems, host }) => {
+    test.setTimeout(4 * 60_000)
+    const who = `${WEB_PAGE_PERSON.first} ${WEB_PAGE_PERSON.last}`
+    await page.goto('/collection/prospect-search')
+    await page.waitForLoadState('networkidle')
+    const form = page.locator('form').first()
+    const titles = form.getByRole('textbox', { name: 'Job titles' })
+    await titles.fill(WEB_PAGE_PERSON.title)
+    await titles.press('Enter')
+    await untilSearched(page, () => form.getByRole('button', { name: 'Search people' }).click())
+
+    const row = resultRows(page).filter({ hasText: who })
+    await expect(row).toHaveCount(1)
+    await expect(row.locator('td').nth(2)).toContainText(WEB_PAGE_PERSON.title)
+    await expect(row.locator('td').nth(4)).toContainText(companyById(WEB_PAGE_PERSON.companyId)!.name)
+    const link = row.getByRole('link').first()
+    await expect(link).toHaveAttribute('href', new RegExp(`^${WEB_PAGE_PERSON.page.replace(/[.]/g, '\\.')}#`))
+    await expect(link).toHaveAttribute('title', 'The page that names them')
+
+    await row.getByRole('checkbox').check()
+    const { dialog } = await saveToNewList(page, 1, 'P8 web page')
+    await expect(dialog.getByText(/Saved|Already a contact, added to list/).first()).toBeVisible({ timeout: 120_000 })
+    await dialog.getByRole('button', { name: 'Done' }).click()
+    const sent = (await host.log('/v1/pool/contribute')).flatMap((c) => c.body?.people ?? [])
+    expect(sent.some((p: { email?: string }) => p.email === WEB_PAGE_PERSON.address)).toBe(false)
+
+    await page.goto('/marketing/contacts')
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('button', { name: 'Add a filter' }).click()
+    await page.getByRole('menuitem', { name: 'Found by' }).click()
+    await page.getByRole('combobox', { name: 'Found by value' }).click()
+    await page.getByRole('listbox', { name: 'Found by value' }).getByRole('option', { name: 'Web page', exact: true }).click()
+    await expect(page.getByRole('main').getByRole('cell', { name: WEB_PAGE_PERSON.address, exact: true })).toBeVisible()
     expect(problems()).toEqual([])
   })
 })

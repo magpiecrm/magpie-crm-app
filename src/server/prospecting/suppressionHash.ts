@@ -37,6 +37,19 @@ export function profileHash(profileUrl: string, secret?: string): string | null 
   return canonical ? hmac('profile', canonical, secret) : null
 }
 
+/**
+ * Who a search result is, for remembering we've seen them: their profile
+ * where they have one, else the page they were found on with their name (a
+ * company's site, a register's page for it: `…#their-name`). Not an opt-out
+ * hash: those people are matched by name and domain, and by email.
+ */
+export function personHash(profileUrl: string, secret?: string): string | null {
+  const profile = profileHash(profileUrl, secret)
+  if (profile) return profile
+  const m = /^https?:\/\/([^/?#]+)([^?#]*)(?:\?[^#]*)?#(.+)$/i.exec(profileUrl.trim())
+  return m ? hmac('profile', `page:${m[1].toLowerCase().replace(/^www\./, '')}${m[2].replace(/\/$/, '')}#${m[3].toLowerCase()}`, secret) : null
+}
+
 export function nameDomainHash(firstName: string, lastName: string, domain: string, secret?: string): string | null {
   const name = normaliseName(firstName, lastName)
   const d = normaliseDomain(domain)
@@ -58,7 +71,8 @@ export function hashesFor(
 ): SuppressionHash[] {
   const out: SuppressionHash[] = []
   if (p.email) out.push({ kind: 'email', hash: emailHash(p.email, secret) })
-  const ph = p.profileUrl ? profileHash(p.profileUrl, secret) : null
+  // Their profile, or for someone found on a page instead, that page with their name.
+  const ph = p.profileUrl ? personHash(p.profileUrl, secret) : null
   if (ph) out.push({ kind: 'profile', hash: ph })
   const nd = p.domain && (p.firstName || p.lastName) ? nameDomainHash(p.firstName ?? '', p.lastName ?? '', p.domain, secret) : null
   if (nd) out.push({ kind: 'name_domain', hash: nd })

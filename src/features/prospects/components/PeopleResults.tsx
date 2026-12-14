@@ -356,7 +356,7 @@ export function PeopleResults({
                   <div className="flex items-center gap-1.5 min-w-0">
                     <p className="font-semibold text-foreground text-sm">{p.firstName} {p.lastName}</p>
                     {!p.masked && (
-                      <a href={p.profileUrl} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground" title={p.fromWebsite ? 'Their company’s website' : 'Profile'}>
+                      <a href={p.profileUrl} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground" title={p.origin === 'registry' ? 'The company register’s page for their company' : p.origin === 'web' ? 'The page that names them' : p.fromWebsite ? 'Their company’s website' : 'Profile'}>
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     )}

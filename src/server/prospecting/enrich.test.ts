@@ -2413,8 +2413,8 @@ describe('the verified people search, through the funnel', () => {
     hostFinds([at('ana', 'Larkspur', 'Software Development'), at('ben', 'Brightsoft', 'IT Services'), at('cat', 'Harbour Freight', 'Logistics')])
     const res = await searchPeople({ titles: ['Founder'], country: 'United States', keyword: 'software', fromStart: true })
     expect(res.items.map((p) => p.firstName)).toEqual(['ana'])
-    // The host can't search by it, so it isn't sent: it's applied here.
-    expect(asked[0].body).not.toHaveProperty('keyword')
+    // The host searches with it too, and it's still applied here to what comes back.
+    expect(asked[0].body).toMatchObject({ keyword: 'software' })
     expect(searchLog.at(-1).counts).toMatchObject({ hits: 3, shown: 1, noKeyword: 2, domainsCheckedAhead: 1 })
     expect(res.warnings).toEqual(['Found 1 of the 25 asked for: the keyword left out 2 of the people found. Fewer filters find more. Load more carries on.'])
   })

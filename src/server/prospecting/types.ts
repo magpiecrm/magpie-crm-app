@@ -11,10 +11,12 @@
 /** Where a person or company was found: SocialFetch's search, or a search engine's index of public LinkedIn profiles (webSource.ts). */
 export type SourceId = 'socialfetch' | 'web'
 
-/** Found by prospect search, by either source. */
-export const fromProspectSearch = (source: string | null | undefined): boolean => source === 'socialfetch' || source === 'web' || source === 'website'
-/** A person found on their company's own website: never sent to the host's shared database, which holds people from profiles. */
-export const sharedWithHost = (source: string | null | undefined): boolean => fromProspectSearch(source) && source !== 'website'
+/** Contact sources for people prospect search found somewhere other than a profile: their company's website, a company register, another web page. */
+const NOT_A_PROFILE = new Set(['website', 'registry', 'web_page'])
+/** Found by prospect search, wherever it found them. */
+export const fromProspectSearch = (source: string | null | undefined): boolean => source === 'socialfetch' || source === 'web' || NOT_A_PROFILE.has(source ?? '')
+/** Only people found by their profile are sent to the host's shared database: never someone from a website, a register or another page. */
+export const sharedWithHost = (source: string | null | undefined): boolean => fromProspectSearch(source) && !NOT_A_PROFILE.has(source ?? '')
 
 export const SENIORITY_LEVELS = [
   'owner',
@@ -128,6 +130,18 @@ export interface CurrentJob {
   startedOn?: string | null
 }
 
+/** Where a person was found other than a LinkedIn profile (PersonResult.origin). */
+export type PersonOrigin = 'website' | 'registry' | 'web'
+export const PERSON_ORIGINS: readonly PersonOrigin[] = ['website', 'registry', 'web']
+
+/** Where a person was found, for counting: `linkedin` unless the search said otherwise. */
+export const originOf = (p: { origin?: PersonOrigin; fromWebsite?: boolean }): PersonOrigin | 'linkedin' => p.origin ?? (p.fromWebsite ? 'website' : 'linkedin')
+/** The source a contact saved from search is given: where they were found when it wasn't a profile, else the search's own source. */
+export const contactSourceOf = (p: { origin?: PersonOrigin; fromWebsite?: boolean; source: string }): string => {
+  const origin = originOf(p)
+  return origin === 'linkedin' ? p.source : origin === 'web' ? 'web_page' : origin
+}
+
 export interface PersonResult {
   profileUrl: string
   firstName: string
@@ -156,6 +170,13 @@ export interface PersonResult {
    * live profile. Saved with the source `website`.
    */
   fromWebsite?: boolean
+  /**
+   * Where a host's search found them, when it wasn't a LinkedIn profile: a
+   * company's own website, a public company register, or another web page
+   * that names them beside their job. Absent means a profile. Each of these
+   * is `fromWebsite` too (no profile to look up or save a link to).
+   */
+  origin?: PersonOrigin
   /**
    * Their profile has already been looked up (3 credits), whether or not it
    * listed a current job. Saving won't pay for the same lookup again.
