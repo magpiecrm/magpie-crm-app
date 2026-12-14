@@ -69,6 +69,7 @@ and the line here with the fix.
 - **M3 Schedule and cancel** — hunt. Scheduled for later sends nothing now; cancelling keeps it a draft.
 - **M4 Daily limit** — hunt (hosted). With the host's cold limit set low (`/__control`), the rest goes the next day and the campaign says so.
 - **M5 Test email** — auto [`campaigns`]. "Send a test" from the campaign's Preview and test reaches only the address given, its subject marked `[TEST]` once; the list's people get nothing.
+- **M7 An email written as HTML** — auto [`campaigns`]. A draft whose email is HTML of its own (pasted, or the copilot's) offers Edit in the builder, not a fresh start: the builder opens it as blocks, greeting and all, and leaving without saving leaves the HTML as it was. A template replaces it only after a confirmation.
 
 ## Forms and surveys
 

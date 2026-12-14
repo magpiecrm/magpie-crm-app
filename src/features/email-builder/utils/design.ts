@@ -43,6 +43,19 @@ export function extractDesign(html: string): BuilderDesign | null {
   }
 }
 
+/** What an email's body is: made in the builder, HTML of its own (pasted, or the copilot's), or nothing yet. */
+export type DesignKind = 'built' | 'own' | 'none'
+
+/**
+ * Which of those a stored body is. A builder design with no blocks is `none`:
+ * that's the empty body a new campaign starts with.
+ */
+export function designKind(html: string): DesignKind {
+  const design = extractDesign(html)
+  if (design) return design.blocks.length > 0 ? 'built' : 'none'
+  return html.trim() ? 'own' : 'none'
+}
+
 /**
  * Turn any stored email HTML into an editable design. Falls back from the
  * embedded block model, to a best-effort DOM parse, to a single raw `html`
@@ -55,9 +68,10 @@ export function loadDesign(html: string): BuilderDesign {
   const embedded = extractDesign(html)
   if (embedded) return embedded
 
-  // The wizard's placeholder body for a brand-new campaign.
-  const isBlank = html.includes('This is a test campaign.') || html.includes('Hello!')
-  if (isBlank) return blank
+  // The placeholder body early versions gave a brand-new campaign. Only its own
+  // sentence marks it: a greeting ("Hello!") is in plenty of real emails, which
+  // would open as an empty canvas and be saved over.
+  if (html.includes('This is a test campaign.')) return blank
 
   try {
     const parsedBlocks = parseHTMLToBlocks(html)

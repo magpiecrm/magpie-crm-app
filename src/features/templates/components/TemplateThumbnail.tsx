@@ -16,6 +16,8 @@ interface Box {
   w: number
   h: number
   doc: number
+  /** HTML the builder didn't make: no `.em-container` to give it a body of its own colour. */
+  own: boolean
 }
 
 /**
@@ -54,9 +56,9 @@ export function TemplateThumbnail({ html, className = '', inset = 12 }: { html: 
   const onLoad = (e: React.SyntheticEvent<HTMLIFrameElement>) => {
     const d = e.currentTarget.contentDocument
     if (!d) return
-    const body = d.querySelector('.em-container') ?? d.body
-    const r = body.getBoundingClientRect()
-    setBox({ x: r.left, y: r.top, w: r.width || RENDER_WIDTH, h: r.height || 1, doc: d.documentElement.scrollHeight })
+    const container = d.querySelector('.em-container')
+    const r = (container ?? d.body).getBoundingClientRect()
+    setBox({ x: r.left, y: r.top, w: r.width || RENDER_WIDTH, h: r.height || 1, doc: d.documentElement.scrollHeight, own: !container })
   }
 
   // Until the email has loaded, assume the usual 600px body 24px down.
@@ -68,7 +70,9 @@ export function TemplateThumbnail({ html, className = '', inset = 12 }: { html: 
   return (
     <div
       ref={frameRef}
-      className={`relative overflow-hidden bg-muted dark:bg-[#1f2226] ${className}`}
+      // An email of its own HTML often has its white on a table CLEAR_CANVAS takes away, leaving
+      // dark text straight on the backing: it keeps the light backing in dark mode, to stay readable.
+      className={`relative overflow-hidden bg-muted ${box?.own ? 'dark:bg-[#efefea]' : 'dark:bg-[#1f2226]'} ${className}`}
     >
       {frame && (
         <iframe

@@ -1,7 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { compileHTML } from './compiler'
-import { DEFAULT_GLOBAL_STYLE, extractDesign } from './design'
+import { DEFAULT_GLOBAL_STYLE, designKind, extractDesign } from './design'
 import type { EmailBlock } from '../types'
+
+describe('designKind', () => {
+  const text: EmailBlock[] = [{ id: 'b1', type: 'text', content: 'Hi' }]
+
+  it('is built for a builder design with blocks', () => {
+    expect(designKind(compileHTML(text, DEFAULT_GLOBAL_STYLE))).toBe('built')
+  })
+
+  it('is own for HTML the builder did not make', () => {
+    expect(designKind('<!DOCTYPE html><html><body><p>Hi Alex</p></body></html>')).toBe('own')
+  })
+
+  it('is none for an empty body, and for the empty design a new campaign starts with', () => {
+    expect(designKind('')).toBe('none')
+    expect(designKind('  \n ')).toBe('none')
+    expect(designKind(compileHTML([], DEFAULT_GLOBAL_STYLE))).toBe('none')
+  })
+})
 
 describe('extractDesign', () => {
   it('round-trips compiled HTML, including content that would break the comment', () => {

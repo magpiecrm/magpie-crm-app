@@ -1,7 +1,8 @@
-// M1, M2, M5 and C4 (test/JOURNEYS.md): campaigns sent the way a customer sends them,
+// M1, M2, M5, M7 and C4 (test/JOURNEYS.md): campaigns sent the way a customer sends them,
 // caught by the stack's mail server (Mailpit), and what the people who got them
 // can do with them: unsubscribe (from the page, or the mail app's one-click
-// List-Unsubscribe), open and click.
+// List-Unsubscribe), open and click. M7 is the editor's Design step, for an email
+// that is HTML of its own.
 import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { SENDER, ensureSender, unique } from './helpers'
@@ -340,6 +341,53 @@ test('M2: an open counts only after the first minute, a click counts and redirec
   await expect(row.getByRole('cell').nth(3).locator('span').first()).toHaveText('1')
   await expect(row.getByRole('cell').nth(4).locator('span').first()).toHaveText('1')
 
+  expect(problems()).toEqual([])
+})
+
+test('M7: an email written as HTML opens in the builder, and a template asks before replacing it', async ({ page, problems }) => {
+  await page.goto('/marketing/campaigns')
+  await page.getByRole('button', { name: 'New Campaign' }).click()
+  const main = page.getByRole('main')
+  await main.getByPlaceholder('e.g. Q4 Product Updates').fill(unique('M7 campaign'))
+
+  // Nothing in it yet: the Design step offers a start.
+  await main.getByRole('button', { name: 'Edit design' }).click()
+  await expect(main.getByRole('button', { name: 'Start from scratch' })).toBeVisible()
+
+  // With HTML of its own (pasted here, as the copilot writes it) it's edited, not started again.
+  const html = body(LINK)
+  const source = main.getByPlaceholder('<!DOCTYPE html><html><body>...</body></html>')
+  await source.fill(html)
+  await expect(main.getByText('Your own HTML')).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Start from scratch' })).toBeHidden()
+  const inBuilder = main.getByRole('button', { name: 'Edit in the builder' })
+  await expect(inBuilder).toBeVisible()
+
+  const useStarter = async (name: string) => {
+    await main.getByRole('button', { name: 'Choose a template' }).click()
+    const library = page.getByRole('dialog', { name: 'Choose a template' })
+    await library.getByRole('tab', { name: /Starters/ }).click()
+    await library.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+    await library.getByRole('button', { name: 'Use template' }).click()
+    return page.getByRole('alertdialog', { name: `Replace your HTML with “${name}”?` })
+  }
+
+  // A template doesn't replace it until they say so.
+  await (await useStarter('Plain email')).getByRole('button', { name: 'Cancel' }).click()
+  await expect(source).toHaveValue(html)
+
+  // The builder opens it as blocks, and leaving without saving leaves the HTML as it was.
+  await inBuilder.click()
+  await expect(page.getByText('We tidied up the reports page, made exports faster')).toBeVisible()
+  await page.getByRole('button', { name: 'Close builder' }).click()
+  await expect(source).toHaveValue(html)
+
+  // Said yes, the template is the email's design.
+  await (await useStarter('Plain email')).getByRole('button', { name: 'Replace HTML' }).click()
+  await expect(main.getByText('Designed in the builder')).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Edit design' })).toBeVisible()
+
+  await main.getByRole('button', { name: 'Cancel Draft' }).click()
   expect(problems()).toEqual([])
 })
 

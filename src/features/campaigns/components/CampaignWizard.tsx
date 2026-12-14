@@ -19,7 +19,7 @@ import { TemplateThumbnail } from '../../templates/components/TemplateThumbnail'
 import { TemplateTile } from '../../templates/components/TemplateTile'
 import { STARTER_TEMPLATES } from '../../email-builder/templates/starters'
 import { starterHtml } from '../../templates/preview'
-import { extractDesign } from '../../email-builder/utils/design'
+import { designKind } from '../../email-builder/utils/design'
 import { Select } from '../../../components/ui/Select'
 import { mergeTagOptions, mergeTagText } from '../../contacts/mergeTagOptions'
 import { confirmDialog } from '../../../components/ui/confirm'
@@ -160,10 +160,17 @@ export function CampaignWizard({ onClose, campaignId, initialTemplateId }: Campa
     setFormData(prev => ({ ...prev, htmlContent: initialTemplate.html }))
   }, [initialTemplate])
 
-  /** Swap the body for a template, confirming before discarding a design that has blocks. */
+  /** Swap the body for a template, confirming before discarding what's there: a builder design, or HTML of its own. */
   const applyTemplateHtml = async (html: string, name: string) => {
-    const hasDesign = (extractDesign(formData.htmlContent)?.blocks.length ?? 0) > 0
-    if (hasDesign && !(await confirmDialog({ title: `Replace the design with “${name}”?`, message: "The email's current design is discarded.", confirmLabel: 'Replace design', tone: 'danger' }))) return
+    const current = designKind(formData.htmlContent)
+    if (current !== 'none') {
+      const ok = await confirmDialog(
+        current === 'built'
+          ? { title: `Replace the design with “${name}”?`, message: "The email's current design is discarded.", confirmLabel: 'Replace design', tone: 'danger' }
+          : { title: `Replace your HTML with “${name}”?`, message: "The email's current HTML is discarded.", confirmLabel: 'Replace HTML', tone: 'danger' },
+      )
+      if (!ok) return
+    }
     setFormData(prev => ({ ...prev, htmlContent: html }))
   }
 
@@ -256,10 +263,10 @@ export function CampaignWizard({ onClose, campaignId, initialTemplateId }: Campa
   const isSubjectValid = !!formData.subject
   const isRecipientsValid = !!formData.selectedListId
   const isCampaignSent = campaignToEdit?.status === 'sent'
-  const builtDesign = extractDesign(formData.htmlContent)
-  const hasDesign = (builtDesign?.blocks.length ?? 0) > 0
   // A builder design with blocks, or HTML of its own; not the empty starting body.
-  const isDesignValid = hasDesign || (!!formData.htmlContent.trim() && !builtDesign)
+  const design = designKind(formData.htmlContent)
+  const hasDesign = design === 'built'
+  const isDesignValid = design !== 'none'
 
   const isSaveDisabled = createMutation.isPending || !formData.name || isCampaignSent
 
@@ -801,19 +808,24 @@ export function CampaignWizard({ onClose, campaignId, initialTemplateId }: Campa
           triggerLabel="Edit design"
         >
           <div className="space-y-4 pt-1">
-            {!isCampaignSent && (hasDesign ? (
+            {/* An email with a body, the builder's or HTML of its own, is edited; only an empty one picks a start. */}
+            {!isCampaignSent && (isDesignValid ? (
               <div className="flex flex-col gap-4 pb-2 sm:flex-row sm:items-center">
                 <TemplateThumbnail html={formData.htmlContent} inset={6} className="aspect-[4/3] w-full shrink-0 rounded-md-s border border-border sm:w-36" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-foreground">Email design</p>
-                  <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">Edit it in the builder, or start again from a template.</p>
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
+                    {hasDesign
+                      ? 'Edit it in the builder, or start again from a template.'
+                      : 'Written as HTML. The builder turns it into blocks to edit, so some styling may change; nothing is replaced until you save there. Or edit the HTML below.'}
+                  </p>
                 </div>
                 <div className="flex shrink-0 gap-2 max-sm:[&>button]:flex-1">
                   <Button variant="secondary" size="sm" onClick={() => setShowTemplates(true)} leftIcon={<LayoutTemplate className="h-3.5 w-3.5" />}>
                     Choose a template
                   </Button>
                   <Button size="sm" onClick={() => setShowBuilder(true)}>
-                    Edit design
+                    {hasDesign ? 'Edit design' : 'Edit in the builder'}
                   </Button>
                 </div>
               </div>
