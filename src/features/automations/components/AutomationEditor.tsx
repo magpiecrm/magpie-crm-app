@@ -15,12 +15,12 @@ import { StepPanel } from './StepPanel'
 import { StepPicker } from './StepPicker'
 import { TriggerFields } from './TriggerFields'
 
-function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+function Section({ title, description, children }: { title?: string; description?: string; children: ReactNode }) {
   return (
     <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
-      <h2 className="text-base font-medium text-foreground">{title}</h2>
-      {description && <p className="text-[13px] text-muted-foreground mt-0.5">{description}</p>}
-      <div className="mt-4">{children}</div>
+      {title && <h2 className="text-base font-medium text-foreground">{title}</h2>}
+      {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+      <div className={title ? 'mt-4' : ''}>{children}</div>
     </section>
   )
 }
@@ -116,7 +116,7 @@ export function AutomationEditor({
       }}
       className="space-y-5"
     >
-      <Section title="Name">
+      <Section>
         <Field label="Name" hint="Only your team sees this.">
           <input id="automation-name" required value={draft.name} onChange={(e) => set({ name: e.target.value })} maxLength={120} className={INPUT_CLASS} placeholder="e.g. Replies become deals" />
         </Field>
@@ -141,7 +141,7 @@ export function AutomationEditor({
         )}
       </Section>
 
-      <Section title="Each person">
+      <Section>
         <div className="flex items-start gap-3">
           <Switch id="automation-once" checked={draft.once_per_contact} onChange={(once_per_contact) => set({ once_per_contact })} label="Run once for each person" />
           <label htmlFor="automation-once" className="text-sm text-foreground cursor-pointer">
@@ -151,7 +151,7 @@ export function AutomationEditor({
         </div>
       </Section>
 
-      <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3">
+      <div className="sticky bottom-0 z-10 -mx-1 flex flex-col-reverse gap-3 border-t border-border bg-background/95 px-1 py-3 sm:flex-row sm:items-center">
         <Button type="submit" isLoading={saving}>
           {submitLabel}
         </Button>
@@ -167,8 +167,10 @@ export function AutomationEditor({
         isOpen={selected === 'trigger'}
         onClose={() => setSelected(null)}
         side="right"
-        wide
+        clear
+        className="sm:!w-[min(28rem,92vw)]"
         title="When this happens"
+        footer={<Button type="button" onClick={() => setSelected(null)}>Done</Button>}
       >
         <div className="px-5 py-4 space-y-6">
           <TriggerFields trigger={draft.trigger} onChange={(trigger) => set({ trigger })} options={options} />
@@ -180,7 +182,15 @@ export function AutomationEditor({
         </div>
       </Sheet>
 
-      <Sheet isOpen={!!step} onClose={() => setSelected(null)} side="right" wide title={step ? `${n.get(step.id)}. ${STEP_LABELS[step.kind]}` : ''}>
+      <Sheet
+        isOpen={!!step}
+        onClose={() => setSelected(null)}
+        side="right"
+        clear
+        className="sm:!w-[min(28rem,92vw)]"
+        title={step ? `${n.get(step.id)}. ${STEP_LABELS[step.kind]}` : ''}
+        footer={<Button type="button" onClick={() => setSelected(null)}>Done</Button>}
+      >
         {step && where && (
           <div className="px-5 py-4">
             <StepPanel

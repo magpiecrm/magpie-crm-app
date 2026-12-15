@@ -39,7 +39,7 @@ export function StepPanel({
         <Button type="button" variant="secondary" size="sm" leftIcon={<ArrowDown className="w-4 h-4" />} disabled={!canMove.down} onClick={() => onMove(1)}>
           Move down
         </Button>
-        <Button type="button" variant="danger" size="sm" leftIcon={<Trash2 className="w-4 h-4" />} onClick={onRemove} className="sm:ml-auto">
+        <Button type="button" variant="ghost" size="sm" leftIcon={<Trash2 className="w-4 h-4" />} onClick={onRemove} className="sm:ml-auto text-destructive hover:bg-destructive/10 hover:text-destructive">
           {inner ? `Delete with its ${inner} ${inner === 1 ? 'step' : 'steps'}` : 'Delete step'}
         </Button>
       </div>
