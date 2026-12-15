@@ -28,6 +28,7 @@ import { optedOutAt, signedUpSince } from '../prospecting/suppression'
 import { dueAfter, firstSendable, isTimeZone, remapStep } from './schedule'
 import { logActivity } from '../sales/deals'
 import { notify } from '../notify'
+import { emitAutomationEvent } from '../automations/events'
 import { env } from '../env'
 import { canSendFrom } from '../sendingDomains'
 import { inboxState, sequenceRoute } from '../mailboxes/send'
@@ -588,6 +589,10 @@ export function replyReceived(enrollmentId: string, reply: { at: string; matched
     `${done.who} replied to "${done.sequence?.name ?? 'a sequence'}"${reply.stop ? ' asking not to be emailed again, so they\'re unsubscribed' : ''}`,
     { url: conversationUrl(done.e.id), contactEmail: done.e.contact_email },
   )
+  // Someone asking not to be emailed again starts nothing: they're unsubscribed now.
+  if (!reply.stop) {
+    emitAutomationEvent({ kind: 'sequence_reply', contact_email: done.e.contact_email, sequence_id: done.e.sequence_id, label: `Replied to "${done.sequence?.name ?? 'a sequence'}"` })
+  }
 }
 
 /**

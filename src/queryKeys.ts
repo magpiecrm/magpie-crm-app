@@ -71,6 +71,13 @@ export const queryKeys = {
     spamScore: (id: string, draftKey: string) => ['sequences', id, 'spamScore', draftKey] as const,
     mailboxes: () => ['mailboxes'] as const,
   },
+  automations: {
+    list: () => ['automations'] as const,
+    automation: (id: string) => ['automations', id] as const,
+    runs: (id: string) => ['automations', id, 'runs'] as const,
+    /** Lists, forms, sequences and the rest the editor chooses from. */
+    options: () => ['automations', 'options'] as const,
+  },
   /** Sell → Inbox: conversations with people who replied to a sequence. */
   inbox: {
     all: () => ['inbox'] as const,

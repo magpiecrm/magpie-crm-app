@@ -3,6 +3,7 @@ import { db } from '../../server/db'
 import { sales } from '../../server/sales'
 import { looksAutomated } from '../../server/clickFilter'
 import { notify } from '../../server/notify'
+import { emitAutomationEvent } from '../../server/automations/events'
 import { notFoundPage, PAGE_HEADERS, proposalPage } from '../../server/proposalPage'
 import type { Proposal } from '../../features/sales/types'
 
@@ -13,6 +14,11 @@ import type { Proposal } from '../../features/sales/types'
 async function fromTeam(request: Request): Promise<boolean> {
   const { sessionFrom } = await import('../../server/auth.server')
   return Boolean(sessionFrom(request))
+}
+
+/** The deal's first contact: who a proposal is for. */
+function dealContact(dealId: string): string | null {
+  return db.data.deals?.find((d) => d.id === dealId)?.contact_emails[0] ?? null
 }
 
 async function page(p: Proposal, request: Request, error?: string | null, status = 200): Promise<Response> {
@@ -41,6 +47,12 @@ export const Route = createFileRoute('/p/$token')({
         if (view.counted && (view.first || view.returned)) {
           const what = view.first ? 'was opened' : 'was opened again'
           notify('proposal_viewed', `${view.proposal.title} ${what} (${view.dealName})`, { url: `/sales/deals/${view.proposal.deal_id}` })
+          emitAutomationEvent({
+            kind: 'proposal_viewed',
+            contact_email: dealContact(view.proposal.deal_id),
+            deal_id: view.proposal.deal_id,
+            label: `${view.first ? 'Opened' : 'Opened again'}: "${view.proposal.title}"`,
+          })
         }
         const p = sales.proposalByToken(params.token)
         return p ? page(p, request) : notFound()
@@ -60,6 +72,7 @@ export const Route = createFileRoute('/p/$token')({
           notify('proposal_accepted', `${result.proposal.title} was accepted by ${result.proposal.accepted_by} (${result.dealName})`, {
             url: `/sales/deals/${result.proposal.deal_id}`,
           })
+          emitAutomationEvent({ kind: 'proposal_accepted', contact_email: dealContact(result.proposal.deal_id), deal_id: result.proposal.deal_id, label: `Accepted: "${result.proposal.title}"` })
         }
         // Back to the page, so a refresh doesn't post again.
         return new Response(null, { status: 303, headers: { Location: new URL(request.url).pathname } })

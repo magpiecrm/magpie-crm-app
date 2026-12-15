@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { db } from '../../../server/db'
 import { notify } from '../../../server/notify'
+import { emitAutomationEvent } from '../../../server/automations/events'
 import { writeCustomValues } from '../../../server/contactFieldValues'
 import { checkSubmission, cleanSource, contactFieldsOf, fillMergeTags, HONEYPOT, publicForm, type FormSubmissionRecord } from '../../../features/forms/model'
 
@@ -117,6 +118,7 @@ export const Route = createFileRoute('/api/form-submit/$formId')({
           })
           const name = `${str('first_name')} ${str('last_name')}`.trim()
           notify('form_submission', `${name || email} submitted "${form.name}"`, { contactEmail: email, url: `/marketing/forms/${params.formId}` })
+          emitAutomationEvent({ kind: 'form_submitted', contact_email: email, form_id: params.formId, label: `Submitted "${form.name}"` })
 
           if (isHtmlForm) return redirectUrl ? new Response(null, { status: 303, headers: { Location: redirectUrl } }) : back('sent=1')
           return json(200, { success: true, message: successMessage, ...(redirectUrl ? { redirect: redirectUrl } : {}) })

@@ -14,6 +14,7 @@ import { classifySeniority } from './prospecting/seniority'
 import { bucketOf } from './prospecting/types'
 import { syncCompanies } from './sales/companies'
 import { whyNotEmailable } from './sequences'
+import { contactChanged } from './automations/hooks'
 
 export interface ListPreview {
   /** Everyone the filters pick. */
@@ -133,7 +134,10 @@ export function addNewMatches(listId: number): ListPreview {
     syncCompanies(data)
     const { built } = builtList(data, listId)
     const { preview, emails } = evaluate(data, built.filters, onList(data, listId), new Set(built.removed))
-    for (const email of emails) data.list_contacts.push({ list_id: listId, contact_email: email })
+    for (const email of emails) {
+      data.list_contacts.push({ list_id: listId, contact_email: email })
+      contactChanged({ kind: 'added_to_list', email, listId })
+    }
     built.refreshed_at = new Date().toISOString()
     return preview
   })

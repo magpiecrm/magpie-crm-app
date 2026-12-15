@@ -54,6 +54,8 @@ export function Sheet({
         ref={panelRef}
         role="dialog"
         aria-modal="true"
+        // Named by its title, so screen readers (and tests) can tell one sheet from another.
+        aria-label={typeof title === 'string' ? title : undefined}
         tabIndex={-1}
         className={`absolute bg-popover text-popover-foreground border-border dark:border-white/10 flex flex-col shadow-xl outline-none ${SIDE_CLASSES[side]} ${sideWidth(side, wide)} ${className}`}
       >

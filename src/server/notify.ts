@@ -16,6 +16,7 @@ const DEFAULT_URLS: Record<NotificationType, string> = {
   sequence_paused: '/sales/sequences',
   sequence_reply: '/sales/sequences',
   ai_ready: '/collection/personas',
+  automation: '/sales/automations',
 }
 
 /**

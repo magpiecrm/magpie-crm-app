@@ -24,6 +24,7 @@ export * from './sequences'
 export * from './mailboxes'
 export * from './inboxWarmup'
 export * from './billing'
+export * from './automations'
 
 // Background jobs start on the server only. Wrapped in createServerOnlyFn so
 // the client build drops the body, and with it the server-only modules the

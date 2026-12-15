@@ -8,6 +8,7 @@ import { reportFormats } from './prospecting/sharedFormats'
 import { contributeSaved } from './prospecting/sharedPeople'
 import { getAppUrl } from './appUrl'
 import { encryptToken } from './crypto'
+import { listenForContactChanges } from './automations/events'
 
 // Use globalThis so the flag and interval survive Vite HMR module disposal.
 // Without this, every file save in dev kills the setInterval and emails stop sending.
@@ -162,6 +163,11 @@ export function startEmailScheduler() {
   g.__mailboxPollInterval = setInterval(() => void pollDueMailboxes(), 3 * 60_000)
   setTimeout(() => void pollDueMailboxes(), 30_000)
 
+  // Automations (automations/): new contacts and list additions start them from now on; runs and
+  // schedules due while the server was down go soon after starting, then every minute.
+  listenForContactChanges()
+  setTimeout(() => void runAutomations(), 15_000)
+
   // A sequence email claimed but not committed was cut off by a restart: taken as sent, never sent twice.
   import('./sequences/engine').then(({ recoverClaims }) => recoverClaims()).catch((err) => console.error('[EmailScheduler] Sequence recovery failed:', err))
 
@@ -171,6 +177,7 @@ export function startEmailScheduler() {
     writeDueDrafts().catch((err) => console.error('[EmailScheduler] Writing personalised emails failed:', err))
     remindDueTasks().catch((err) => console.error('[EmailScheduler] Task reminders failed:', err))
     sendDueWelcomeEmails().catch((err) => console.error('[EmailScheduler] Welcome emails failed:', err))
+    void runAutomations()
   }, 60_000)
 
   // A hosted copy's rules for unverifiable addresses (prospecting/hostRules.ts),
@@ -198,6 +205,16 @@ export function startEmailScheduler() {
   pollBounces().catch((err) => console.error('[BouncePoller] Poll failed:', err))
 
   console.log('[EmailScheduler] Started — checking every 60s (bounce poll every 5m)')
+}
+
+/** Scheduled automations now due, and automation runs waiting their turn (automations/engine.ts). */
+async function runAutomations() {
+  try {
+    const { automationsTick } = await import('./automations/engine')
+    await automationsTick()
+  } catch (err) {
+    console.error('[EmailScheduler] Automations failed:', err)
+  }
 }
 
 /** A reminder (in-app, and a push to subscribed devices) for each task now due, once. */

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { queryKeys } from '../../queryKeys'
-import { AlertTriangle, Mail, BarChart3, Search, Users, Contact, LogOut, Settings, FileText, UserCircle, X, ClipboardList, LayoutTemplate, Building2, Kanban, Handshake, ListChecks, Repeat, ChevronDown, ChevronRight, ChevronsUpDown, Inbox } from 'lucide-react'
+import { AlertTriangle, Mail, BarChart3, Search, Users, Contact, LogOut, Settings, FileText, UserCircle, X, ClipboardList, LayoutTemplate, Building2, Kanban, Handshake, ListChecks, Repeat, ChevronDown, ChevronRight, ChevronsUpDown, Inbox, Workflow } from 'lucide-react'
 import { useSignOut } from '../../hooks/useSignOut'
 import { checkAuthFn, getUsageFn, inboxWaitingFn, prospectingStatusFn, tasksFn } from '../../server/functions'
 import { dueBucket } from '../../features/sales/tasks'
@@ -36,6 +36,7 @@ const navItems = [
       { label: 'Deals', to: '/sales/deals', icon: Handshake },
       { label: 'Sequences', to: '/sales/sequences', icon: Repeat },
       { label: 'Tasks', to: '/sales/tasks', icon: ListChecks },
+      { label: 'Automations', to: '/sales/automations', icon: Workflow },
     ],
   },
   {

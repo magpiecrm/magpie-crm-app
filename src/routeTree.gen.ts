@@ -9,77 +9,80 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as LoginRouteImport } from './routes/login'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as CollectionIndexRouteImport } from './routes/collection/index'
-import { Route as SalesTasksRouteImport } from './routes/sales/tasks'
-import { Route as SalesPipelineRouteImport } from './routes/sales/pipeline'
-import { Route as SalesInboxRouteImport } from './routes/sales/inbox'
-import { Route as SSurveyIdRouteImport } from './routes/s/$surveyId'
-import { Route as PTokenRouteImport } from './routes/p/$token'
-import { Route as MarketingTemplatesRouteImport } from './routes/marketing/templates'
-import { Route as MarketingSurveysRouteImport } from './routes/marketing/surveys'
-import { Route as MarketingFormsRouteImport } from './routes/marketing/forms'
-import { Route as MarketingContactsRouteImport } from './routes/marketing/contacts'
-import { Route as FFormIdRouteImport } from './routes/f/$formId'
-import { Route as AuthViewRouteImport } from './routes/auth/view'
-import { Route as AuthLinkRouteImport } from './routes/auth/link'
-import { Route as ApiUsageRouteImport } from './routes/api/usage'
-import { Route as ApiUnsubscribeRouteImport } from './routes/api/unsubscribe'
-import { Route as ApiSubscribeRouteImport } from './routes/api/subscribe'
-import { Route as ApiOptOutRouteImport } from './routes/api/opt-out'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
-import { Route as SalesSequencesIndexRouteImport } from './routes/sales/sequences/index'
-import { Route as SalesDealsIndexRouteImport } from './routes/sales/deals/index'
-import { Route as MarketingTemplatesIndexRouteImport } from './routes/marketing/templates/index'
-import { Route as MarketingSurveysIndexRouteImport } from './routes/marketing/surveys/index'
-import { Route as MarketingListsIndexRouteImport } from './routes/marketing/lists/index'
-import { Route as MarketingFormsIndexRouteImport } from './routes/marketing/forms/index'
-import { Route as MarketingContactsIndexRouteImport } from './routes/marketing/contacts/index'
-import { Route as MarketingCompaniesIndexRouteImport } from './routes/marketing/companies/index'
-import { Route as MarketingCampaignsIndexRouteImport } from './routes/marketing/campaigns/index'
-import { Route as MarketingAnalyticsIndexRouteImport } from './routes/marketing/analytics/index'
-import { Route as CollectionProspectSearchIndexRouteImport } from './routes/collection/prospect-search/index'
-import { Route as CollectionPersonasIndexRouteImport } from './routes/collection/personas/index'
-import { Route as ApiUploadsIndexRouteImport } from './routes/api/uploads/index'
-import { Route as SalesSequencesIdRouteImport } from './routes/sales/sequences/$id'
-import { Route as SalesProposalsProposalIdRouteImport } from './routes/sales/proposals/$proposalId'
-import { Route as SalesDealsIdRouteImport } from './routes/sales/deals/$id'
-import { Route as MarketingSurveysNewRouteImport } from './routes/marketing/surveys/new'
-import { Route as MarketingListsNewRouteImport } from './routes/marketing/lists/new'
-import { Route as MarketingListsListIdRouteImport } from './routes/marketing/lists/$listId'
-import { Route as MarketingFormsNewRouteImport } from './routes/marketing/forms/new'
-import { Route as MarketingFormsFormIdRouteImport } from './routes/marketing/forms/$formId'
-import { Route as MarketingContactsImportRouteImport } from './routes/marketing/contacts/import'
-import { Route as MarketingCompaniesIdRouteImport } from './routes/marketing/companies/$id'
-import { Route as MarketingCampaignsIdRouteImport } from './routes/marketing/campaigns/$id'
-import { Route as CollectionPersonasNewRouteImport } from './routes/collection/personas/new'
-import { Route as CollectionPersonasPersonaIdRouteImport } from './routes/collection/personas/$personaId'
-import { Route as ApiWebhooksBounceRouteImport } from './routes/api/webhooks/bounce'
-import { Route as ApiUsageSuppressionsRouteImport } from './routes/api/usage.suppressions'
-import { Route as ApiUsageSearchesRouteImport } from './routes/api/usage.searches'
-import { Route as ApiUsageDomainsRouteImport } from './routes/api/usage.domains'
-import { Route as ApiUsageAllowanceRouteImport } from './routes/api/usage.allowance'
-import { Route as ApiUploadsFilenameRouteImport } from './routes/api/uploads/$filename'
-import { Route as ApiTrackOpenRouteImport } from './routes/api/track/open'
-import { Route as ApiTrackClickRouteImport } from './routes/api/track/click'
-import { Route as ApiSurveySurveyIdRouteImport } from './routes/api/survey/$surveyId'
-import { Route as ApiProspectsSearchRouteImport } from './routes/api/prospects/search'
-import { Route as ApiFormSubmitFormIdRouteImport } from './routes/api/form-submit/$formId'
-import { Route as ApiCopilotStreamRouteImport } from './routes/api/copilot/stream'
+import { Route as ApiOptOutRouteImport } from './routes/api/opt-out'
+import { Route as ApiSubscribeRouteImport } from './routes/api/subscribe'
+import { Route as ApiUnsubscribeRouteImport } from './routes/api/unsubscribe'
+import { Route as ApiUsageRouteImport } from './routes/api/usage'
+import { Route as AuthLinkRouteImport } from './routes/auth/link'
+import { Route as AuthViewRouteImport } from './routes/auth/view'
+import { Route as CollectionIndexRouteImport } from './routes/collection/index'
+import { Route as FFormIdRouteImport } from './routes/f/$formId'
+import { Route as MarketingContactsRouteImport } from './routes/marketing/contacts'
+import { Route as MarketingFormsRouteImport } from './routes/marketing/forms'
+import { Route as MarketingSurveysRouteImport } from './routes/marketing/surveys'
+import { Route as MarketingTemplatesRouteImport } from './routes/marketing/templates'
+import { Route as PTokenRouteImport } from './routes/p/$token'
+import { Route as SSurveyIdRouteImport } from './routes/s/$surveyId'
+import { Route as SalesInboxRouteImport } from './routes/sales/inbox'
+import { Route as SalesPipelineRouteImport } from './routes/sales/pipeline'
+import { Route as SalesTasksRouteImport } from './routes/sales/tasks'
 import { Route as ApiCopilotPermissionRouteImport } from './routes/api/copilot/permission'
-import { Route as MarketingSurveysSurveyIdIndexRouteImport } from './routes/marketing/surveys/$surveyId/index'
-import { Route as MarketingFormsFormIdIndexRouteImport } from './routes/marketing/forms/$formId/index'
-import { Route as MarketingTemplatesTemplateIdEditRouteImport } from './routes/marketing/templates/$templateId/edit'
-import { Route as MarketingSurveysSurveyIdEditRouteImport } from './routes/marketing/surveys/$surveyId/edit'
-import { Route as MarketingFormsFormIdEditRouteImport } from './routes/marketing/forms/$formId/edit'
-import { Route as ApiWebhooksEmailProviderRouteImport } from './routes/api/webhooks/email.$provider'
+import { Route as ApiCopilotStreamRouteImport } from './routes/api/copilot/stream'
+import { Route as ApiFormSubmitFormIdRouteImport } from './routes/api/form-submit/$formId'
+import { Route as ApiProspectsSearchRouteImport } from './routes/api/prospects/search'
+import { Route as ApiSurveySurveyIdRouteImport } from './routes/api/survey/$surveyId'
+import { Route as ApiTrackClickRouteImport } from './routes/api/track/click'
+import { Route as ApiTrackOpenRouteImport } from './routes/api/track/open'
+import { Route as ApiUploadsIndexRouteImport } from './routes/api/uploads/index'
+import { Route as ApiUploadsFilenameRouteImport } from './routes/api/uploads/$filename'
+import { Route as ApiUsageAllowanceRouteImport } from './routes/api/usage.allowance'
+import { Route as ApiUsageDomainsRouteImport } from './routes/api/usage.domains'
+import { Route as ApiUsageSearchesRouteImport } from './routes/api/usage.searches'
+import { Route as ApiUsageSuppressionsRouteImport } from './routes/api/usage.suppressions'
+import { Route as ApiWebhooksBounceRouteImport } from './routes/api/webhooks/bounce'
+import { Route as CollectionPersonasIndexRouteImport } from './routes/collection/personas/index'
+import { Route as CollectionPersonasPersonaIdRouteImport } from './routes/collection/personas/$personaId'
+import { Route as CollectionPersonasNewRouteImport } from './routes/collection/personas/new'
+import { Route as CollectionProspectSearchIndexRouteImport } from './routes/collection/prospect-search/index'
+import { Route as MarketingAnalyticsIndexRouteImport } from './routes/marketing/analytics/index'
+import { Route as MarketingCampaignsIndexRouteImport } from './routes/marketing/campaigns/index'
+import { Route as MarketingCampaignsIdRouteImport } from './routes/marketing/campaigns/$id'
+import { Route as MarketingCompaniesIndexRouteImport } from './routes/marketing/companies/index'
+import { Route as MarketingCompaniesIdRouteImport } from './routes/marketing/companies/$id'
+import { Route as MarketingContactsIndexRouteImport } from './routes/marketing/contacts/index'
+import { Route as MarketingContactsImportRouteImport } from './routes/marketing/contacts/import'
+import { Route as MarketingFormsIndexRouteImport } from './routes/marketing/forms/index'
+import { Route as MarketingFormsFormIdRouteImport } from './routes/marketing/forms/$formId'
+import { Route as MarketingFormsNewRouteImport } from './routes/marketing/forms/new'
+import { Route as MarketingListsIndexRouteImport } from './routes/marketing/lists/index'
+import { Route as MarketingListsListIdRouteImport } from './routes/marketing/lists/$listId'
+import { Route as MarketingListsNewRouteImport } from './routes/marketing/lists/new'
+import { Route as MarketingSurveysIndexRouteImport } from './routes/marketing/surveys/index'
+import { Route as MarketingSurveysNewRouteImport } from './routes/marketing/surveys/new'
+import { Route as MarketingTemplatesIndexRouteImport } from './routes/marketing/templates/index'
+import { Route as SalesAutomationsIndexRouteImport } from './routes/sales/automations/index'
+import { Route as SalesAutomationsIdRouteImport } from './routes/sales/automations/$id'
+import { Route as SalesAutomationsNewRouteImport } from './routes/sales/automations/new'
+import { Route as SalesDealsIndexRouteImport } from './routes/sales/deals/index'
+import { Route as SalesDealsIdRouteImport } from './routes/sales/deals/$id'
+import { Route as SalesProposalsProposalIdRouteImport } from './routes/sales/proposals/$proposalId'
+import { Route as SalesSequencesIndexRouteImport } from './routes/sales/sequences/index'
+import { Route as SalesSequencesIdRouteImport } from './routes/sales/sequences/$id'
 import { Route as ApiSurveysSurveyIdTokenRouteImport } from './routes/api/surveys/$surveyId/token'
+import { Route as ApiWebhooksEmailProviderRouteImport } from './routes/api/webhooks/email.$provider'
+import { Route as MarketingFormsFormIdIndexRouteImport } from './routes/marketing/forms/$formId/index'
+import { Route as MarketingFormsFormIdEditRouteImport } from './routes/marketing/forms/$formId/edit'
+import { Route as MarketingSurveysSurveyIdIndexRouteImport } from './routes/marketing/surveys/$surveyId/index'
+import { Route as MarketingSurveysSurveyIdEditRouteImport } from './routes/marketing/surveys/$surveyId/edit'
+import { Route as MarketingTemplatesTemplateIdEditRouteImport } from './routes/marketing/templates/$templateId/edit'
 
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -87,94 +90,9 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CollectionIndexRoute = CollectionIndexRouteImport.update({
-  id: '/collection/',
-  path: '/collection/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SalesTasksRoute = SalesTasksRouteImport.update({
-  id: '/sales/tasks',
-  path: '/sales/tasks',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SalesPipelineRoute = SalesPipelineRouteImport.update({
-  id: '/sales/pipeline',
-  path: '/sales/pipeline',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SalesInboxRoute = SalesInboxRouteImport.update({
-  id: '/sales/inbox',
-  path: '/sales/inbox',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SSurveyIdRoute = SSurveyIdRouteImport.update({
-  id: '/s/$surveyId',
-  path: '/s/$surveyId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PTokenRoute = PTokenRouteImport.update({
-  id: '/p/$token',
-  path: '/p/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MarketingTemplatesRoute = MarketingTemplatesRouteImport.update({
-  id: '/marketing/templates',
-  path: '/marketing/templates',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MarketingSurveysRoute = MarketingSurveysRouteImport.update({
-  id: '/marketing/surveys',
-  path: '/marketing/surveys',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MarketingFormsRoute = MarketingFormsRouteImport.update({
-  id: '/marketing/forms',
-  path: '/marketing/forms',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MarketingContactsRoute = MarketingContactsRouteImport.update({
-  id: '/marketing/contacts',
-  path: '/marketing/contacts',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FFormIdRoute = FFormIdRouteImport.update({
-  id: '/f/$formId',
-  path: '/f/$formId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthViewRoute = AuthViewRouteImport.update({
-  id: '/auth/view',
-  path: '/auth/view',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthLinkRoute = AuthLinkRouteImport.update({
-  id: '/auth/link',
-  path: '/auth/link',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiUsageRoute = ApiUsageRouteImport.update({
-  id: '/api/usage',
-  path: '/api/usage',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiUnsubscribeRoute = ApiUnsubscribeRouteImport.update({
-  id: '/api/unsubscribe',
-  path: '/api/unsubscribe',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSubscribeRoute = ApiSubscribeRouteImport.update({
-  id: '/api/subscribe',
-  path: '/api/subscribe',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiOptOutRoute = ApiOptOutRouteImport.update({
-  id: '/api/opt-out',
-  path: '/api/opt-out',
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
@@ -182,65 +100,124 @@ const ApiMcpRoute = ApiMcpRouteImport.update({
   path: '/api/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SalesSequencesIndexRoute = SalesSequencesIndexRouteImport.update({
-  id: '/sales/sequences/',
-  path: '/sales/sequences/',
+const ApiOptOutRoute = ApiOptOutRouteImport.update({
+  id: '/api/opt-out',
+  path: '/api/opt-out',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SalesDealsIndexRoute = SalesDealsIndexRouteImport.update({
-  id: '/sales/deals/',
-  path: '/sales/deals/',
+const ApiSubscribeRoute = ApiSubscribeRouteImport.update({
+  id: '/api/subscribe',
+  path: '/api/subscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MarketingTemplatesIndexRoute = MarketingTemplatesIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => MarketingTemplatesRoute,
-} as any)
-const MarketingSurveysIndexRoute = MarketingSurveysIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => MarketingSurveysRoute,
-} as any)
-const MarketingListsIndexRoute = MarketingListsIndexRouteImport.update({
-  id: '/marketing/lists/',
-  path: '/marketing/lists/',
+const ApiUnsubscribeRoute = ApiUnsubscribeRouteImport.update({
+  id: '/api/unsubscribe',
+  path: '/api/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MarketingFormsIndexRoute = MarketingFormsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => MarketingFormsRoute,
-} as any)
-const MarketingContactsIndexRoute = MarketingContactsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => MarketingContactsRoute,
-} as any)
-const MarketingCompaniesIndexRoute = MarketingCompaniesIndexRouteImport.update({
-  id: '/marketing/companies/',
-  path: '/marketing/companies/',
+const ApiUsageRoute = ApiUsageRouteImport.update({
+  id: '/api/usage',
+  path: '/api/usage',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MarketingCampaignsIndexRoute = MarketingCampaignsIndexRouteImport.update({
-  id: '/marketing/campaigns/',
-  path: '/marketing/campaigns/',
+const AuthLinkRoute = AuthLinkRouteImport.update({
+  id: '/auth/link',
+  path: '/auth/link',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MarketingAnalyticsIndexRoute = MarketingAnalyticsIndexRouteImport.update({
-  id: '/marketing/analytics/',
-  path: '/marketing/analytics/',
+const AuthViewRoute = AuthViewRouteImport.update({
+  id: '/auth/view',
+  path: '/auth/view',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CollectionProspectSearchIndexRoute =
-  CollectionProspectSearchIndexRouteImport.update({
-    id: '/collection/prospect-search/',
-    path: '/collection/prospect-search/',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const CollectionPersonasIndexRoute = CollectionPersonasIndexRouteImport.update({
-  id: '/collection/personas/',
-  path: '/collection/personas/',
+const CollectionIndexRoute = CollectionIndexRouteImport.update({
+  id: '/collection/',
+  path: '/collection/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FFormIdRoute = FFormIdRouteImport.update({
+  id: '/f/$formId',
+  path: '/f/$formId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MarketingContactsRoute = MarketingContactsRouteImport.update({
+  id: '/marketing/contacts',
+  path: '/marketing/contacts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MarketingFormsRoute = MarketingFormsRouteImport.update({
+  id: '/marketing/forms',
+  path: '/marketing/forms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MarketingSurveysRoute = MarketingSurveysRouteImport.update({
+  id: '/marketing/surveys',
+  path: '/marketing/surveys',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MarketingTemplatesRoute = MarketingTemplatesRouteImport.update({
+  id: '/marketing/templates',
+  path: '/marketing/templates',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PTokenRoute = PTokenRouteImport.update({
+  id: '/p/$token',
+  path: '/p/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SSurveyIdRoute = SSurveyIdRouteImport.update({
+  id: '/s/$surveyId',
+  path: '/s/$surveyId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SalesInboxRoute = SalesInboxRouteImport.update({
+  id: '/sales/inbox',
+  path: '/sales/inbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SalesPipelineRoute = SalesPipelineRouteImport.update({
+  id: '/sales/pipeline',
+  path: '/sales/pipeline',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SalesTasksRoute = SalesTasksRouteImport.update({
+  id: '/sales/tasks',
+  path: '/sales/tasks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCopilotPermissionRoute = ApiCopilotPermissionRouteImport.update({
+  id: '/api/copilot/permission',
+  path: '/api/copilot/permission',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCopilotStreamRoute = ApiCopilotStreamRouteImport.update({
+  id: '/api/copilot/stream',
+  path: '/api/copilot/stream',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFormSubmitFormIdRoute = ApiFormSubmitFormIdRouteImport.update({
+  id: '/api/form-submit/$formId',
+  path: '/api/form-submit/$formId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiProspectsSearchRoute = ApiProspectsSearchRouteImport.update({
+  id: '/api/prospects/search',
+  path: '/api/prospects/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSurveySurveyIdRoute = ApiSurveySurveyIdRouteImport.update({
+  id: '/api/survey/$surveyId',
+  path: '/api/survey/$surveyId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrackClickRoute = ApiTrackClickRouteImport.update({
+  id: '/api/track/click',
+  path: '/api/track/click',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrackOpenRoute = ApiTrackOpenRouteImport.update({
+  id: '/api/track/open',
+  path: '/api/track/open',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiUploadsIndexRoute = ApiUploadsIndexRouteImport.update({
@@ -248,65 +225,39 @@ const ApiUploadsIndexRoute = ApiUploadsIndexRouteImport.update({
   path: '/api/uploads/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SalesSequencesIdRoute = SalesSequencesIdRouteImport.update({
-  id: '/sales/sequences/$id',
-  path: '/sales/sequences/$id',
+const ApiUploadsFilenameRoute = ApiUploadsFilenameRouteImport.update({
+  id: '/api/uploads/$filename',
+  path: '/api/uploads/$filename',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SalesProposalsProposalIdRoute =
-  SalesProposalsProposalIdRouteImport.update({
-    id: '/sales/proposals/$proposalId',
-    path: '/sales/proposals/$proposalId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const SalesDealsIdRoute = SalesDealsIdRouteImport.update({
-  id: '/sales/deals/$id',
-  path: '/sales/deals/$id',
+const ApiUsageAllowanceRoute = ApiUsageAllowanceRouteImport.update({
+  id: '/allowance',
+  path: '/allowance',
+  getParentRoute: () => ApiUsageRoute,
+} as any)
+const ApiUsageDomainsRoute = ApiUsageDomainsRouteImport.update({
+  id: '/domains',
+  path: '/domains',
+  getParentRoute: () => ApiUsageRoute,
+} as any)
+const ApiUsageSearchesRoute = ApiUsageSearchesRouteImport.update({
+  id: '/searches',
+  path: '/searches',
+  getParentRoute: () => ApiUsageRoute,
+} as any)
+const ApiUsageSuppressionsRoute = ApiUsageSuppressionsRouteImport.update({
+  id: '/suppressions',
+  path: '/suppressions',
+  getParentRoute: () => ApiUsageRoute,
+} as any)
+const ApiWebhooksBounceRoute = ApiWebhooksBounceRouteImport.update({
+  id: '/api/webhooks/bounce',
+  path: '/api/webhooks/bounce',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MarketingSurveysNewRoute = MarketingSurveysNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => MarketingSurveysRoute,
-} as any)
-const MarketingListsNewRoute = MarketingListsNewRouteImport.update({
-  id: '/marketing/lists/new',
-  path: '/marketing/lists/new',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MarketingListsListIdRoute = MarketingListsListIdRouteImport.update({
-  id: '/marketing/lists/$listId',
-  path: '/marketing/lists/$listId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MarketingFormsNewRoute = MarketingFormsNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => MarketingFormsRoute,
-} as any)
-const MarketingFormsFormIdRoute = MarketingFormsFormIdRouteImport.update({
-  id: '/$formId',
-  path: '/$formId',
-  getParentRoute: () => MarketingFormsRoute,
-} as any)
-const MarketingContactsImportRoute = MarketingContactsImportRouteImport.update({
-  id: '/import',
-  path: '/import',
-  getParentRoute: () => MarketingContactsRoute,
-} as any)
-const MarketingCompaniesIdRoute = MarketingCompaniesIdRouteImport.update({
-  id: '/marketing/companies/$id',
-  path: '/marketing/companies/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MarketingCampaignsIdRoute = MarketingCampaignsIdRouteImport.update({
-  id: '/marketing/campaigns/$id',
-  path: '/marketing/campaigns/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CollectionPersonasNewRoute = CollectionPersonasNewRouteImport.update({
-  id: '/collection/personas/new',
-  path: '/collection/personas/new',
+const CollectionPersonasIndexRoute = CollectionPersonasIndexRouteImport.update({
+  id: '/collection/personas/',
+  path: '/collection/personas/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CollectionPersonasPersonaIdRoute =
@@ -315,76 +266,148 @@ const CollectionPersonasPersonaIdRoute =
     path: '/collection/personas/$personaId',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiWebhooksBounceRoute = ApiWebhooksBounceRouteImport.update({
-  id: '/api/webhooks/bounce',
-  path: '/api/webhooks/bounce',
+const CollectionPersonasNewRoute = CollectionPersonasNewRouteImport.update({
+  id: '/collection/personas/new',
+  path: '/collection/personas/new',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiUsageSuppressionsRoute = ApiUsageSuppressionsRouteImport.update({
-  id: '/suppressions',
-  path: '/suppressions',
-  getParentRoute: () => ApiUsageRoute,
-} as any)
-const ApiUsageSearchesRoute = ApiUsageSearchesRouteImport.update({
-  id: '/searches',
-  path: '/searches',
-  getParentRoute: () => ApiUsageRoute,
-} as any)
-const ApiUsageDomainsRoute = ApiUsageDomainsRouteImport.update({
-  id: '/domains',
-  path: '/domains',
-  getParentRoute: () => ApiUsageRoute,
-} as any)
-const ApiUsageAllowanceRoute = ApiUsageAllowanceRouteImport.update({
-  id: '/allowance',
-  path: '/allowance',
-  getParentRoute: () => ApiUsageRoute,
-} as any)
-const ApiUploadsFilenameRoute = ApiUploadsFilenameRouteImport.update({
-  id: '/api/uploads/$filename',
-  path: '/api/uploads/$filename',
+const CollectionProspectSearchIndexRoute =
+  CollectionProspectSearchIndexRouteImport.update({
+    id: '/collection/prospect-search/',
+    path: '/collection/prospect-search/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const MarketingAnalyticsIndexRoute = MarketingAnalyticsIndexRouteImport.update({
+  id: '/marketing/analytics/',
+  path: '/marketing/analytics/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiTrackOpenRoute = ApiTrackOpenRouteImport.update({
-  id: '/api/track/open',
-  path: '/api/track/open',
+const MarketingCampaignsIndexRoute = MarketingCampaignsIndexRouteImport.update({
+  id: '/marketing/campaigns/',
+  path: '/marketing/campaigns/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiTrackClickRoute = ApiTrackClickRouteImport.update({
-  id: '/api/track/click',
-  path: '/api/track/click',
+const MarketingCampaignsIdRoute = MarketingCampaignsIdRouteImport.update({
+  id: '/marketing/campaigns/$id',
+  path: '/marketing/campaigns/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiSurveySurveyIdRoute = ApiSurveySurveyIdRouteImport.update({
-  id: '/api/survey/$surveyId',
-  path: '/api/survey/$surveyId',
+const MarketingCompaniesIndexRoute = MarketingCompaniesIndexRouteImport.update({
+  id: '/marketing/companies/',
+  path: '/marketing/companies/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiProspectsSearchRoute = ApiProspectsSearchRouteImport.update({
-  id: '/api/prospects/search',
-  path: '/api/prospects/search',
+const MarketingCompaniesIdRoute = MarketingCompaniesIdRouteImport.update({
+  id: '/marketing/companies/$id',
+  path: '/marketing/companies/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiFormSubmitFormIdRoute = ApiFormSubmitFormIdRouteImport.update({
-  id: '/api/form-submit/$formId',
-  path: '/api/form-submit/$formId',
+const MarketingContactsIndexRoute = MarketingContactsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MarketingContactsRoute,
+} as any)
+const MarketingContactsImportRoute = MarketingContactsImportRouteImport.update({
+  id: '/import',
+  path: '/import',
+  getParentRoute: () => MarketingContactsRoute,
+} as any)
+const MarketingFormsIndexRoute = MarketingFormsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MarketingFormsRoute,
+} as any)
+const MarketingFormsFormIdRoute = MarketingFormsFormIdRouteImport.update({
+  id: '/$formId',
+  path: '/$formId',
+  getParentRoute: () => MarketingFormsRoute,
+} as any)
+const MarketingFormsNewRoute = MarketingFormsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => MarketingFormsRoute,
+} as any)
+const MarketingListsIndexRoute = MarketingListsIndexRouteImport.update({
+  id: '/marketing/lists/',
+  path: '/marketing/lists/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiCopilotStreamRoute = ApiCopilotStreamRouteImport.update({
-  id: '/api/copilot/stream',
-  path: '/api/copilot/stream',
+const MarketingListsListIdRoute = MarketingListsListIdRouteImport.update({
+  id: '/marketing/lists/$listId',
+  path: '/marketing/lists/$listId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiCopilotPermissionRoute = ApiCopilotPermissionRouteImport.update({
-  id: '/api/copilot/permission',
-  path: '/api/copilot/permission',
+const MarketingListsNewRoute = MarketingListsNewRouteImport.update({
+  id: '/marketing/lists/new',
+  path: '/marketing/lists/new',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MarketingSurveysSurveyIdIndexRoute =
-  MarketingSurveysSurveyIdIndexRouteImport.update({
-    id: '/$surveyId/',
-    path: '/$surveyId/',
-    getParentRoute: () => MarketingSurveysRoute,
+const MarketingSurveysIndexRoute = MarketingSurveysIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MarketingSurveysRoute,
+} as any)
+const MarketingSurveysNewRoute = MarketingSurveysNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => MarketingSurveysRoute,
+} as any)
+const MarketingTemplatesIndexRoute = MarketingTemplatesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MarketingTemplatesRoute,
+} as any)
+const SalesAutomationsIndexRoute = SalesAutomationsIndexRouteImport.update({
+  id: '/sales/automations/',
+  path: '/sales/automations/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SalesAutomationsIdRoute = SalesAutomationsIdRouteImport.update({
+  id: '/sales/automations/$id',
+  path: '/sales/automations/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SalesAutomationsNewRoute = SalesAutomationsNewRouteImport.update({
+  id: '/sales/automations/new',
+  path: '/sales/automations/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SalesDealsIndexRoute = SalesDealsIndexRouteImport.update({
+  id: '/sales/deals/',
+  path: '/sales/deals/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SalesDealsIdRoute = SalesDealsIdRouteImport.update({
+  id: '/sales/deals/$id',
+  path: '/sales/deals/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SalesProposalsProposalIdRoute =
+  SalesProposalsProposalIdRouteImport.update({
+    id: '/sales/proposals/$proposalId',
+    path: '/sales/proposals/$proposalId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SalesSequencesIndexRoute = SalesSequencesIndexRouteImport.update({
+  id: '/sales/sequences/',
+  path: '/sales/sequences/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SalesSequencesIdRoute = SalesSequencesIdRouteImport.update({
+  id: '/sales/sequences/$id',
+  path: '/sales/sequences/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSurveysSurveyIdTokenRoute = ApiSurveysSurveyIdTokenRouteImport.update({
+  id: '/api/surveys/$surveyId/token',
+  path: '/api/surveys/$surveyId/token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhooksEmailProviderRoute =
+  ApiWebhooksEmailProviderRouteImport.update({
+    id: '/api/webhooks/email/$provider',
+    path: '/api/webhooks/email/$provider',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const MarketingFormsFormIdIndexRoute =
   MarketingFormsFormIdIndexRouteImport.update({
@@ -392,11 +415,17 @@ const MarketingFormsFormIdIndexRoute =
     path: '/',
     getParentRoute: () => MarketingFormsFormIdRoute,
   } as any)
-const MarketingTemplatesTemplateIdEditRoute =
-  MarketingTemplatesTemplateIdEditRouteImport.update({
-    id: '/$templateId/edit',
-    path: '/$templateId/edit',
-    getParentRoute: () => MarketingTemplatesRoute,
+const MarketingFormsFormIdEditRoute =
+  MarketingFormsFormIdEditRouteImport.update({
+    id: '/edit',
+    path: '/edit',
+    getParentRoute: () => MarketingFormsFormIdRoute,
+  } as any)
+const MarketingSurveysSurveyIdIndexRoute =
+  MarketingSurveysSurveyIdIndexRouteImport.update({
+    id: '/$surveyId/',
+    path: '/$surveyId/',
+    getParentRoute: () => MarketingSurveysRoute,
   } as any)
 const MarketingSurveysSurveyIdEditRoute =
   MarketingSurveysSurveyIdEditRouteImport.update({
@@ -404,23 +433,12 @@ const MarketingSurveysSurveyIdEditRoute =
     path: '/$surveyId/edit',
     getParentRoute: () => MarketingSurveysRoute,
   } as any)
-const MarketingFormsFormIdEditRoute =
-  MarketingFormsFormIdEditRouteImport.update({
-    id: '/edit',
-    path: '/edit',
-    getParentRoute: () => MarketingFormsFormIdRoute,
+const MarketingTemplatesTemplateIdEditRoute =
+  MarketingTemplatesTemplateIdEditRouteImport.update({
+    id: '/$templateId/edit',
+    path: '/$templateId/edit',
+    getParentRoute: () => MarketingTemplatesRoute,
   } as any)
-const ApiWebhooksEmailProviderRoute =
-  ApiWebhooksEmailProviderRouteImport.update({
-    id: '/api/webhooks/email/$provider',
-    path: '/api/webhooks/email/$provider',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiSurveysSurveyIdTokenRoute = ApiSurveysSurveyIdTokenRouteImport.update({
-  id: '/api/surveys/$surveyId/token',
-  path: '/api/surveys/$surveyId/token',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -467,6 +485,8 @@ export interface FileRoutesByFullPath {
   '/marketing/lists/$listId': typeof MarketingListsListIdRoute
   '/marketing/lists/new': typeof MarketingListsNewRoute
   '/marketing/surveys/new': typeof MarketingSurveysNewRoute
+  '/sales/automations/$id': typeof SalesAutomationsIdRoute
+  '/sales/automations/new': typeof SalesAutomationsNewRoute
   '/sales/deals/$id': typeof SalesDealsIdRoute
   '/sales/proposals/$proposalId': typeof SalesProposalsProposalIdRoute
   '/sales/sequences/$id': typeof SalesSequencesIdRoute
@@ -481,6 +501,7 @@ export interface FileRoutesByFullPath {
   '/marketing/lists/': typeof MarketingListsIndexRoute
   '/marketing/surveys/': typeof MarketingSurveysIndexRoute
   '/marketing/templates/': typeof MarketingTemplatesIndexRoute
+  '/sales/automations/': typeof SalesAutomationsIndexRoute
   '/sales/deals/': typeof SalesDealsIndexRoute
   '/sales/sequences/': typeof SalesSequencesIndexRoute
   '/api/surveys/$surveyId/token': typeof ApiSurveysSurveyIdTokenRoute
@@ -531,6 +552,8 @@ export interface FileRoutesByTo {
   '/marketing/lists/$listId': typeof MarketingListsListIdRoute
   '/marketing/lists/new': typeof MarketingListsNewRoute
   '/marketing/surveys/new': typeof MarketingSurveysNewRoute
+  '/sales/automations/$id': typeof SalesAutomationsIdRoute
+  '/sales/automations/new': typeof SalesAutomationsNewRoute
   '/sales/deals/$id': typeof SalesDealsIdRoute
   '/sales/proposals/$proposalId': typeof SalesProposalsProposalIdRoute
   '/sales/sequences/$id': typeof SalesSequencesIdRoute
@@ -545,6 +568,7 @@ export interface FileRoutesByTo {
   '/marketing/lists': typeof MarketingListsIndexRoute
   '/marketing/surveys': typeof MarketingSurveysIndexRoute
   '/marketing/templates': typeof MarketingTemplatesIndexRoute
+  '/sales/automations': typeof SalesAutomationsIndexRoute
   '/sales/deals': typeof SalesDealsIndexRoute
   '/sales/sequences': typeof SalesSequencesIndexRoute
   '/api/surveys/$surveyId/token': typeof ApiSurveysSurveyIdTokenRoute
@@ -601,6 +625,8 @@ export interface FileRoutesById {
   '/marketing/lists/$listId': typeof MarketingListsListIdRoute
   '/marketing/lists/new': typeof MarketingListsNewRoute
   '/marketing/surveys/new': typeof MarketingSurveysNewRoute
+  '/sales/automations/$id': typeof SalesAutomationsIdRoute
+  '/sales/automations/new': typeof SalesAutomationsNewRoute
   '/sales/deals/$id': typeof SalesDealsIdRoute
   '/sales/proposals/$proposalId': typeof SalesProposalsProposalIdRoute
   '/sales/sequences/$id': typeof SalesSequencesIdRoute
@@ -615,6 +641,7 @@ export interface FileRoutesById {
   '/marketing/lists/': typeof MarketingListsIndexRoute
   '/marketing/surveys/': typeof MarketingSurveysIndexRoute
   '/marketing/templates/': typeof MarketingTemplatesIndexRoute
+  '/sales/automations/': typeof SalesAutomationsIndexRoute
   '/sales/deals/': typeof SalesDealsIndexRoute
   '/sales/sequences/': typeof SalesSequencesIndexRoute
   '/api/surveys/$surveyId/token': typeof ApiSurveysSurveyIdTokenRoute
@@ -672,6 +699,8 @@ export interface FileRouteTypes {
     | '/marketing/lists/$listId'
     | '/marketing/lists/new'
     | '/marketing/surveys/new'
+    | '/sales/automations/$id'
+    | '/sales/automations/new'
     | '/sales/deals/$id'
     | '/sales/proposals/$proposalId'
     | '/sales/sequences/$id'
@@ -686,6 +715,7 @@ export interface FileRouteTypes {
     | '/marketing/lists/'
     | '/marketing/surveys/'
     | '/marketing/templates/'
+    | '/sales/automations/'
     | '/sales/deals/'
     | '/sales/sequences/'
     | '/api/surveys/$surveyId/token'
@@ -736,6 +766,8 @@ export interface FileRouteTypes {
     | '/marketing/lists/$listId'
     | '/marketing/lists/new'
     | '/marketing/surveys/new'
+    | '/sales/automations/$id'
+    | '/sales/automations/new'
     | '/sales/deals/$id'
     | '/sales/proposals/$proposalId'
     | '/sales/sequences/$id'
@@ -750,6 +782,7 @@ export interface FileRouteTypes {
     | '/marketing/lists'
     | '/marketing/surveys'
     | '/marketing/templates'
+    | '/sales/automations'
     | '/sales/deals'
     | '/sales/sequences'
     | '/api/surveys/$surveyId/token'
@@ -805,6 +838,8 @@ export interface FileRouteTypes {
     | '/marketing/lists/$listId'
     | '/marketing/lists/new'
     | '/marketing/surveys/new'
+    | '/sales/automations/$id'
+    | '/sales/automations/new'
     | '/sales/deals/$id'
     | '/sales/proposals/$proposalId'
     | '/sales/sequences/$id'
@@ -819,6 +854,7 @@ export interface FileRouteTypes {
     | '/marketing/lists/'
     | '/marketing/surveys/'
     | '/marketing/templates/'
+    | '/sales/automations/'
     | '/sales/deals/'
     | '/sales/sequences/'
     | '/api/surveys/$surveyId/token'
@@ -867,6 +903,8 @@ export interface RootRouteChildren {
   MarketingCompaniesIdRoute: typeof MarketingCompaniesIdRoute
   MarketingListsListIdRoute: typeof MarketingListsListIdRoute
   MarketingListsNewRoute: typeof MarketingListsNewRoute
+  SalesAutomationsIdRoute: typeof SalesAutomationsIdRoute
+  SalesAutomationsNewRoute: typeof SalesAutomationsNewRoute
   SalesDealsIdRoute: typeof SalesDealsIdRoute
   SalesProposalsProposalIdRoute: typeof SalesProposalsProposalIdRoute
   SalesSequencesIdRoute: typeof SalesSequencesIdRoute
@@ -877,6 +915,7 @@ export interface RootRouteChildren {
   MarketingCampaignsIndexRoute: typeof MarketingCampaignsIndexRoute
   MarketingCompaniesIndexRoute: typeof MarketingCompaniesIndexRoute
   MarketingListsIndexRoute: typeof MarketingListsIndexRoute
+  SalesAutomationsIndexRoute: typeof SalesAutomationsIndexRoute
   SalesDealsIndexRoute: typeof SalesDealsIndexRoute
   SalesSequencesIndexRoute: typeof SalesSequencesIndexRoute
   ApiSurveysSurveyIdTokenRoute: typeof ApiSurveysSurveyIdTokenRoute
@@ -885,11 +924,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -899,130 +938,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/collection/': {
-      id: '/collection/'
-      path: '/collection'
-      fullPath: '/collection/'
-      preLoaderRoute: typeof CollectionIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sales/tasks': {
-      id: '/sales/tasks'
-      path: '/sales/tasks'
-      fullPath: '/sales/tasks'
-      preLoaderRoute: typeof SalesTasksRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sales/pipeline': {
-      id: '/sales/pipeline'
-      path: '/sales/pipeline'
-      fullPath: '/sales/pipeline'
-      preLoaderRoute: typeof SalesPipelineRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sales/inbox': {
-      id: '/sales/inbox'
-      path: '/sales/inbox'
-      fullPath: '/sales/inbox'
-      preLoaderRoute: typeof SalesInboxRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/s/$surveyId': {
-      id: '/s/$surveyId'
-      path: '/s/$surveyId'
-      fullPath: '/s/$surveyId'
-      preLoaderRoute: typeof SSurveyIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/p/$token': {
-      id: '/p/$token'
-      path: '/p/$token'
-      fullPath: '/p/$token'
-      preLoaderRoute: typeof PTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/marketing/templates': {
-      id: '/marketing/templates'
-      path: '/marketing/templates'
-      fullPath: '/marketing/templates'
-      preLoaderRoute: typeof MarketingTemplatesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/marketing/surveys': {
-      id: '/marketing/surveys'
-      path: '/marketing/surveys'
-      fullPath: '/marketing/surveys'
-      preLoaderRoute: typeof MarketingSurveysRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/marketing/forms': {
-      id: '/marketing/forms'
-      path: '/marketing/forms'
-      fullPath: '/marketing/forms'
-      preLoaderRoute: typeof MarketingFormsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/marketing/contacts': {
-      id: '/marketing/contacts'
-      path: '/marketing/contacts'
-      fullPath: '/marketing/contacts'
-      preLoaderRoute: typeof MarketingContactsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/f/$formId': {
-      id: '/f/$formId'
-      path: '/f/$formId'
-      fullPath: '/f/$formId'
-      preLoaderRoute: typeof FFormIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth/view': {
-      id: '/auth/view'
-      path: '/auth/view'
-      fullPath: '/auth/view'
-      preLoaderRoute: typeof AuthViewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth/link': {
-      id: '/auth/link'
-      path: '/auth/link'
-      fullPath: '/auth/link'
-      preLoaderRoute: typeof AuthLinkRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/usage': {
-      id: '/api/usage'
-      path: '/api/usage'
-      fullPath: '/api/usage'
-      preLoaderRoute: typeof ApiUsageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/unsubscribe': {
-      id: '/api/unsubscribe'
-      path: '/api/unsubscribe'
-      fullPath: '/api/unsubscribe'
-      preLoaderRoute: typeof ApiUnsubscribeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/subscribe': {
-      id: '/api/subscribe'
-      path: '/api/subscribe'
-      fullPath: '/api/subscribe'
-      preLoaderRoute: typeof ApiSubscribeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/opt-out': {
-      id: '/api/opt-out'
-      path: '/api/opt-out'
-      fullPath: '/api/opt-out'
-      preLoaderRoute: typeof ApiOptOutRouteImport
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mcp': {
@@ -1032,270 +952,123 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sales/sequences/': {
-      id: '/sales/sequences/'
-      path: '/sales/sequences'
-      fullPath: '/sales/sequences/'
-      preLoaderRoute: typeof SalesSequencesIndexRouteImport
+    '/api/opt-out': {
+      id: '/api/opt-out'
+      path: '/api/opt-out'
+      fullPath: '/api/opt-out'
+      preLoaderRoute: typeof ApiOptOutRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sales/deals/': {
-      id: '/sales/deals/'
-      path: '/sales/deals'
-      fullPath: '/sales/deals/'
-      preLoaderRoute: typeof SalesDealsIndexRouteImport
+    '/api/subscribe': {
+      id: '/api/subscribe'
+      path: '/api/subscribe'
+      fullPath: '/api/subscribe'
+      preLoaderRoute: typeof ApiSubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/marketing/templates/': {
-      id: '/marketing/templates/'
-      path: '/'
-      fullPath: '/marketing/templates/'
-      preLoaderRoute: typeof MarketingTemplatesIndexRouteImport
-      parentRoute: typeof MarketingTemplatesRoute
-    }
-    '/marketing/surveys/': {
-      id: '/marketing/surveys/'
-      path: '/'
-      fullPath: '/marketing/surveys/'
-      preLoaderRoute: typeof MarketingSurveysIndexRouteImport
-      parentRoute: typeof MarketingSurveysRoute
-    }
-    '/marketing/lists/': {
-      id: '/marketing/lists/'
-      path: '/marketing/lists'
-      fullPath: '/marketing/lists/'
-      preLoaderRoute: typeof MarketingListsIndexRouteImport
+    '/api/unsubscribe': {
+      id: '/api/unsubscribe'
+      path: '/api/unsubscribe'
+      fullPath: '/api/unsubscribe'
+      preLoaderRoute: typeof ApiUnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/marketing/forms/': {
-      id: '/marketing/forms/'
-      path: '/'
-      fullPath: '/marketing/forms/'
-      preLoaderRoute: typeof MarketingFormsIndexRouteImport
-      parentRoute: typeof MarketingFormsRoute
-    }
-    '/marketing/contacts/': {
-      id: '/marketing/contacts/'
-      path: '/'
-      fullPath: '/marketing/contacts/'
-      preLoaderRoute: typeof MarketingContactsIndexRouteImport
-      parentRoute: typeof MarketingContactsRoute
-    }
-    '/marketing/companies/': {
-      id: '/marketing/companies/'
-      path: '/marketing/companies'
-      fullPath: '/marketing/companies/'
-      preLoaderRoute: typeof MarketingCompaniesIndexRouteImport
+    '/api/usage': {
+      id: '/api/usage'
+      path: '/api/usage'
+      fullPath: '/api/usage'
+      preLoaderRoute: typeof ApiUsageRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/marketing/campaigns/': {
-      id: '/marketing/campaigns/'
-      path: '/marketing/campaigns'
-      fullPath: '/marketing/campaigns/'
-      preLoaderRoute: typeof MarketingCampaignsIndexRouteImport
+    '/auth/link': {
+      id: '/auth/link'
+      path: '/auth/link'
+      fullPath: '/auth/link'
+      preLoaderRoute: typeof AuthLinkRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/marketing/analytics/': {
-      id: '/marketing/analytics/'
-      path: '/marketing/analytics'
-      fullPath: '/marketing/analytics/'
-      preLoaderRoute: typeof MarketingAnalyticsIndexRouteImport
+    '/auth/view': {
+      id: '/auth/view'
+      path: '/auth/view'
+      fullPath: '/auth/view'
+      preLoaderRoute: typeof AuthViewRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/collection/prospect-search/': {
-      id: '/collection/prospect-search/'
-      path: '/collection/prospect-search'
-      fullPath: '/collection/prospect-search/'
-      preLoaderRoute: typeof CollectionProspectSearchIndexRouteImport
+    '/collection/': {
+      id: '/collection/'
+      path: '/collection'
+      fullPath: '/collection/'
+      preLoaderRoute: typeof CollectionIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/collection/personas/': {
-      id: '/collection/personas/'
-      path: '/collection/personas'
-      fullPath: '/collection/personas/'
-      preLoaderRoute: typeof CollectionPersonasIndexRouteImport
+    '/f/$formId': {
+      id: '/f/$formId'
+      path: '/f/$formId'
+      fullPath: '/f/$formId'
+      preLoaderRoute: typeof FFormIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/uploads/': {
-      id: '/api/uploads/'
-      path: '/api/uploads'
-      fullPath: '/api/uploads/'
-      preLoaderRoute: typeof ApiUploadsIndexRouteImport
+    '/marketing/contacts': {
+      id: '/marketing/contacts'
+      path: '/marketing/contacts'
+      fullPath: '/marketing/contacts'
+      preLoaderRoute: typeof MarketingContactsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sales/sequences/$id': {
-      id: '/sales/sequences/$id'
-      path: '/sales/sequences/$id'
-      fullPath: '/sales/sequences/$id'
-      preLoaderRoute: typeof SalesSequencesIdRouteImport
+    '/marketing/forms': {
+      id: '/marketing/forms'
+      path: '/marketing/forms'
+      fullPath: '/marketing/forms'
+      preLoaderRoute: typeof MarketingFormsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sales/proposals/$proposalId': {
-      id: '/sales/proposals/$proposalId'
-      path: '/sales/proposals/$proposalId'
-      fullPath: '/sales/proposals/$proposalId'
-      preLoaderRoute: typeof SalesProposalsProposalIdRouteImport
+    '/marketing/surveys': {
+      id: '/marketing/surveys'
+      path: '/marketing/surveys'
+      fullPath: '/marketing/surveys'
+      preLoaderRoute: typeof MarketingSurveysRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sales/deals/$id': {
-      id: '/sales/deals/$id'
-      path: '/sales/deals/$id'
-      fullPath: '/sales/deals/$id'
-      preLoaderRoute: typeof SalesDealsIdRouteImport
+    '/marketing/templates': {
+      id: '/marketing/templates'
+      path: '/marketing/templates'
+      fullPath: '/marketing/templates'
+      preLoaderRoute: typeof MarketingTemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/marketing/surveys/new': {
-      id: '/marketing/surveys/new'
-      path: '/new'
-      fullPath: '/marketing/surveys/new'
-      preLoaderRoute: typeof MarketingSurveysNewRouteImport
-      parentRoute: typeof MarketingSurveysRoute
-    }
-    '/marketing/lists/new': {
-      id: '/marketing/lists/new'
-      path: '/marketing/lists/new'
-      fullPath: '/marketing/lists/new'
-      preLoaderRoute: typeof MarketingListsNewRouteImport
+    '/p/$token': {
+      id: '/p/$token'
+      path: '/p/$token'
+      fullPath: '/p/$token'
+      preLoaderRoute: typeof PTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/marketing/lists/$listId': {
-      id: '/marketing/lists/$listId'
-      path: '/marketing/lists/$listId'
-      fullPath: '/marketing/lists/$listId'
-      preLoaderRoute: typeof MarketingListsListIdRouteImport
+    '/s/$surveyId': {
+      id: '/s/$surveyId'
+      path: '/s/$surveyId'
+      fullPath: '/s/$surveyId'
+      preLoaderRoute: typeof SSurveyIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/marketing/forms/new': {
-      id: '/marketing/forms/new'
-      path: '/new'
-      fullPath: '/marketing/forms/new'
-      preLoaderRoute: typeof MarketingFormsNewRouteImport
-      parentRoute: typeof MarketingFormsRoute
-    }
-    '/marketing/forms/$formId': {
-      id: '/marketing/forms/$formId'
-      path: '/$formId'
-      fullPath: '/marketing/forms/$formId'
-      preLoaderRoute: typeof MarketingFormsFormIdRouteImport
-      parentRoute: typeof MarketingFormsRoute
-    }
-    '/marketing/contacts/import': {
-      id: '/marketing/contacts/import'
-      path: '/import'
-      fullPath: '/marketing/contacts/import'
-      preLoaderRoute: typeof MarketingContactsImportRouteImport
-      parentRoute: typeof MarketingContactsRoute
-    }
-    '/marketing/companies/$id': {
-      id: '/marketing/companies/$id'
-      path: '/marketing/companies/$id'
-      fullPath: '/marketing/companies/$id'
-      preLoaderRoute: typeof MarketingCompaniesIdRouteImport
+    '/sales/inbox': {
+      id: '/sales/inbox'
+      path: '/sales/inbox'
+      fullPath: '/sales/inbox'
+      preLoaderRoute: typeof SalesInboxRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/marketing/campaigns/$id': {
-      id: '/marketing/campaigns/$id'
-      path: '/marketing/campaigns/$id'
-      fullPath: '/marketing/campaigns/$id'
-      preLoaderRoute: typeof MarketingCampaignsIdRouteImport
+    '/sales/pipeline': {
+      id: '/sales/pipeline'
+      path: '/sales/pipeline'
+      fullPath: '/sales/pipeline'
+      preLoaderRoute: typeof SalesPipelineRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/collection/personas/new': {
-      id: '/collection/personas/new'
-      path: '/collection/personas/new'
-      fullPath: '/collection/personas/new'
-      preLoaderRoute: typeof CollectionPersonasNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/collection/personas/$personaId': {
-      id: '/collection/personas/$personaId'
-      path: '/collection/personas/$personaId'
-      fullPath: '/collection/personas/$personaId'
-      preLoaderRoute: typeof CollectionPersonasPersonaIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/webhooks/bounce': {
-      id: '/api/webhooks/bounce'
-      path: '/api/webhooks/bounce'
-      fullPath: '/api/webhooks/bounce'
-      preLoaderRoute: typeof ApiWebhooksBounceRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/usage/suppressions': {
-      id: '/api/usage/suppressions'
-      path: '/suppressions'
-      fullPath: '/api/usage/suppressions'
-      preLoaderRoute: typeof ApiUsageSuppressionsRouteImport
-      parentRoute: typeof ApiUsageRoute
-    }
-    '/api/usage/searches': {
-      id: '/api/usage/searches'
-      path: '/searches'
-      fullPath: '/api/usage/searches'
-      preLoaderRoute: typeof ApiUsageSearchesRouteImport
-      parentRoute: typeof ApiUsageRoute
-    }
-    '/api/usage/domains': {
-      id: '/api/usage/domains'
-      path: '/domains'
-      fullPath: '/api/usage/domains'
-      preLoaderRoute: typeof ApiUsageDomainsRouteImport
-      parentRoute: typeof ApiUsageRoute
-    }
-    '/api/usage/allowance': {
-      id: '/api/usage/allowance'
-      path: '/allowance'
-      fullPath: '/api/usage/allowance'
-      preLoaderRoute: typeof ApiUsageAllowanceRouteImport
-      parentRoute: typeof ApiUsageRoute
-    }
-    '/api/uploads/$filename': {
-      id: '/api/uploads/$filename'
-      path: '/api/uploads/$filename'
-      fullPath: '/api/uploads/$filename'
-      preLoaderRoute: typeof ApiUploadsFilenameRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/track/open': {
-      id: '/api/track/open'
-      path: '/api/track/open'
-      fullPath: '/api/track/open'
-      preLoaderRoute: typeof ApiTrackOpenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/track/click': {
-      id: '/api/track/click'
-      path: '/api/track/click'
-      fullPath: '/api/track/click'
-      preLoaderRoute: typeof ApiTrackClickRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/survey/$surveyId': {
-      id: '/api/survey/$surveyId'
-      path: '/api/survey/$surveyId'
-      fullPath: '/api/survey/$surveyId'
-      preLoaderRoute: typeof ApiSurveySurveyIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/prospects/search': {
-      id: '/api/prospects/search'
-      path: '/api/prospects/search'
-      fullPath: '/api/prospects/search'
-      preLoaderRoute: typeof ApiProspectsSearchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/form-submit/$formId': {
-      id: '/api/form-submit/$formId'
-      path: '/api/form-submit/$formId'
-      fullPath: '/api/form-submit/$formId'
-      preLoaderRoute: typeof ApiFormSubmitFormIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/copilot/stream': {
-      id: '/api/copilot/stream'
-      path: '/api/copilot/stream'
-      fullPath: '/api/copilot/stream'
-      preLoaderRoute: typeof ApiCopilotStreamRouteImport
+    '/sales/tasks': {
+      id: '/sales/tasks'
+      path: '/sales/tasks'
+      fullPath: '/sales/tasks'
+      preLoaderRoute: typeof SalesTasksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/copilot/permission': {
@@ -1305,46 +1078,291 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCopilotPermissionRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/marketing/surveys/$surveyId/': {
-      id: '/marketing/surveys/$surveyId/'
-      path: '/$surveyId'
-      fullPath: '/marketing/surveys/$surveyId/'
-      preLoaderRoute: typeof MarketingSurveysSurveyIdIndexRouteImport
+    '/api/copilot/stream': {
+      id: '/api/copilot/stream'
+      path: '/api/copilot/stream'
+      fullPath: '/api/copilot/stream'
+      preLoaderRoute: typeof ApiCopilotStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/form-submit/$formId': {
+      id: '/api/form-submit/$formId'
+      path: '/api/form-submit/$formId'
+      fullPath: '/api/form-submit/$formId'
+      preLoaderRoute: typeof ApiFormSubmitFormIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/prospects/search': {
+      id: '/api/prospects/search'
+      path: '/api/prospects/search'
+      fullPath: '/api/prospects/search'
+      preLoaderRoute: typeof ApiProspectsSearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/survey/$surveyId': {
+      id: '/api/survey/$surveyId'
+      path: '/api/survey/$surveyId'
+      fullPath: '/api/survey/$surveyId'
+      preLoaderRoute: typeof ApiSurveySurveyIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/track/click': {
+      id: '/api/track/click'
+      path: '/api/track/click'
+      fullPath: '/api/track/click'
+      preLoaderRoute: typeof ApiTrackClickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/track/open': {
+      id: '/api/track/open'
+      path: '/api/track/open'
+      fullPath: '/api/track/open'
+      preLoaderRoute: typeof ApiTrackOpenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/uploads/': {
+      id: '/api/uploads/'
+      path: '/api/uploads'
+      fullPath: '/api/uploads/'
+      preLoaderRoute: typeof ApiUploadsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/uploads/$filename': {
+      id: '/api/uploads/$filename'
+      path: '/api/uploads/$filename'
+      fullPath: '/api/uploads/$filename'
+      preLoaderRoute: typeof ApiUploadsFilenameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/usage/allowance': {
+      id: '/api/usage/allowance'
+      path: '/allowance'
+      fullPath: '/api/usage/allowance'
+      preLoaderRoute: typeof ApiUsageAllowanceRouteImport
+      parentRoute: typeof ApiUsageRoute
+    }
+    '/api/usage/domains': {
+      id: '/api/usage/domains'
+      path: '/domains'
+      fullPath: '/api/usage/domains'
+      preLoaderRoute: typeof ApiUsageDomainsRouteImport
+      parentRoute: typeof ApiUsageRoute
+    }
+    '/api/usage/searches': {
+      id: '/api/usage/searches'
+      path: '/searches'
+      fullPath: '/api/usage/searches'
+      preLoaderRoute: typeof ApiUsageSearchesRouteImport
+      parentRoute: typeof ApiUsageRoute
+    }
+    '/api/usage/suppressions': {
+      id: '/api/usage/suppressions'
+      path: '/suppressions'
+      fullPath: '/api/usage/suppressions'
+      preLoaderRoute: typeof ApiUsageSuppressionsRouteImport
+      parentRoute: typeof ApiUsageRoute
+    }
+    '/api/webhooks/bounce': {
+      id: '/api/webhooks/bounce'
+      path: '/api/webhooks/bounce'
+      fullPath: '/api/webhooks/bounce'
+      preLoaderRoute: typeof ApiWebhooksBounceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/collection/personas/': {
+      id: '/collection/personas/'
+      path: '/collection/personas'
+      fullPath: '/collection/personas/'
+      preLoaderRoute: typeof CollectionPersonasIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/collection/personas/$personaId': {
+      id: '/collection/personas/$personaId'
+      path: '/collection/personas/$personaId'
+      fullPath: '/collection/personas/$personaId'
+      preLoaderRoute: typeof CollectionPersonasPersonaIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/collection/personas/new': {
+      id: '/collection/personas/new'
+      path: '/collection/personas/new'
+      fullPath: '/collection/personas/new'
+      preLoaderRoute: typeof CollectionPersonasNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/collection/prospect-search/': {
+      id: '/collection/prospect-search/'
+      path: '/collection/prospect-search'
+      fullPath: '/collection/prospect-search/'
+      preLoaderRoute: typeof CollectionProspectSearchIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/marketing/analytics/': {
+      id: '/marketing/analytics/'
+      path: '/marketing/analytics'
+      fullPath: '/marketing/analytics/'
+      preLoaderRoute: typeof MarketingAnalyticsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/marketing/campaigns/': {
+      id: '/marketing/campaigns/'
+      path: '/marketing/campaigns'
+      fullPath: '/marketing/campaigns/'
+      preLoaderRoute: typeof MarketingCampaignsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/marketing/campaigns/$id': {
+      id: '/marketing/campaigns/$id'
+      path: '/marketing/campaigns/$id'
+      fullPath: '/marketing/campaigns/$id'
+      preLoaderRoute: typeof MarketingCampaignsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/marketing/companies/': {
+      id: '/marketing/companies/'
+      path: '/marketing/companies'
+      fullPath: '/marketing/companies/'
+      preLoaderRoute: typeof MarketingCompaniesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/marketing/companies/$id': {
+      id: '/marketing/companies/$id'
+      path: '/marketing/companies/$id'
+      fullPath: '/marketing/companies/$id'
+      preLoaderRoute: typeof MarketingCompaniesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/marketing/contacts/': {
+      id: '/marketing/contacts/'
+      path: '/'
+      fullPath: '/marketing/contacts/'
+      preLoaderRoute: typeof MarketingContactsIndexRouteImport
+      parentRoute: typeof MarketingContactsRoute
+    }
+    '/marketing/contacts/import': {
+      id: '/marketing/contacts/import'
+      path: '/import'
+      fullPath: '/marketing/contacts/import'
+      preLoaderRoute: typeof MarketingContactsImportRouteImport
+      parentRoute: typeof MarketingContactsRoute
+    }
+    '/marketing/forms/': {
+      id: '/marketing/forms/'
+      path: '/'
+      fullPath: '/marketing/forms/'
+      preLoaderRoute: typeof MarketingFormsIndexRouteImport
+      parentRoute: typeof MarketingFormsRoute
+    }
+    '/marketing/forms/$formId': {
+      id: '/marketing/forms/$formId'
+      path: '/$formId'
+      fullPath: '/marketing/forms/$formId'
+      preLoaderRoute: typeof MarketingFormsFormIdRouteImport
+      parentRoute: typeof MarketingFormsRoute
+    }
+    '/marketing/forms/new': {
+      id: '/marketing/forms/new'
+      path: '/new'
+      fullPath: '/marketing/forms/new'
+      preLoaderRoute: typeof MarketingFormsNewRouteImport
+      parentRoute: typeof MarketingFormsRoute
+    }
+    '/marketing/lists/': {
+      id: '/marketing/lists/'
+      path: '/marketing/lists'
+      fullPath: '/marketing/lists/'
+      preLoaderRoute: typeof MarketingListsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/marketing/lists/$listId': {
+      id: '/marketing/lists/$listId'
+      path: '/marketing/lists/$listId'
+      fullPath: '/marketing/lists/$listId'
+      preLoaderRoute: typeof MarketingListsListIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/marketing/lists/new': {
+      id: '/marketing/lists/new'
+      path: '/marketing/lists/new'
+      fullPath: '/marketing/lists/new'
+      preLoaderRoute: typeof MarketingListsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/marketing/surveys/': {
+      id: '/marketing/surveys/'
+      path: '/'
+      fullPath: '/marketing/surveys/'
+      preLoaderRoute: typeof MarketingSurveysIndexRouteImport
       parentRoute: typeof MarketingSurveysRoute
     }
-    '/marketing/forms/$formId/': {
-      id: '/marketing/forms/$formId/'
-      path: '/'
-      fullPath: '/marketing/forms/$formId/'
-      preLoaderRoute: typeof MarketingFormsFormIdIndexRouteImport
-      parentRoute: typeof MarketingFormsFormIdRoute
+    '/marketing/surveys/new': {
+      id: '/marketing/surveys/new'
+      path: '/new'
+      fullPath: '/marketing/surveys/new'
+      preLoaderRoute: typeof MarketingSurveysNewRouteImport
+      parentRoute: typeof MarketingSurveysRoute
     }
-    '/marketing/templates/$templateId/edit': {
-      id: '/marketing/templates/$templateId/edit'
-      path: '/$templateId/edit'
-      fullPath: '/marketing/templates/$templateId/edit'
-      preLoaderRoute: typeof MarketingTemplatesTemplateIdEditRouteImport
+    '/marketing/templates/': {
+      id: '/marketing/templates/'
+      path: '/'
+      fullPath: '/marketing/templates/'
+      preLoaderRoute: typeof MarketingTemplatesIndexRouteImport
       parentRoute: typeof MarketingTemplatesRoute
     }
-    '/marketing/surveys/$surveyId/edit': {
-      id: '/marketing/surveys/$surveyId/edit'
-      path: '/$surveyId/edit'
-      fullPath: '/marketing/surveys/$surveyId/edit'
-      preLoaderRoute: typeof MarketingSurveysSurveyIdEditRouteImport
-      parentRoute: typeof MarketingSurveysRoute
+    '/sales/automations/': {
+      id: '/sales/automations/'
+      path: '/sales/automations'
+      fullPath: '/sales/automations/'
+      preLoaderRoute: typeof SalesAutomationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/marketing/forms/$formId/edit': {
-      id: '/marketing/forms/$formId/edit'
-      path: '/edit'
-      fullPath: '/marketing/forms/$formId/edit'
-      preLoaderRoute: typeof MarketingFormsFormIdEditRouteImport
-      parentRoute: typeof MarketingFormsFormIdRoute
+    '/sales/automations/$id': {
+      id: '/sales/automations/$id'
+      path: '/sales/automations/$id'
+      fullPath: '/sales/automations/$id'
+      preLoaderRoute: typeof SalesAutomationsIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/api/webhooks/email/$provider': {
-      id: '/api/webhooks/email/$provider'
-      path: '/api/webhooks/email/$provider'
-      fullPath: '/api/webhooks/email/$provider'
-      preLoaderRoute: typeof ApiWebhooksEmailProviderRouteImport
+    '/sales/automations/new': {
+      id: '/sales/automations/new'
+      path: '/sales/automations/new'
+      fullPath: '/sales/automations/new'
+      preLoaderRoute: typeof SalesAutomationsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sales/deals/': {
+      id: '/sales/deals/'
+      path: '/sales/deals'
+      fullPath: '/sales/deals/'
+      preLoaderRoute: typeof SalesDealsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sales/deals/$id': {
+      id: '/sales/deals/$id'
+      path: '/sales/deals/$id'
+      fullPath: '/sales/deals/$id'
+      preLoaderRoute: typeof SalesDealsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sales/proposals/$proposalId': {
+      id: '/sales/proposals/$proposalId'
+      path: '/sales/proposals/$proposalId'
+      fullPath: '/sales/proposals/$proposalId'
+      preLoaderRoute: typeof SalesProposalsProposalIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sales/sequences/': {
+      id: '/sales/sequences/'
+      path: '/sales/sequences'
+      fullPath: '/sales/sequences/'
+      preLoaderRoute: typeof SalesSequencesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sales/sequences/$id': {
+      id: '/sales/sequences/$id'
+      path: '/sales/sequences/$id'
+      fullPath: '/sales/sequences/$id'
+      preLoaderRoute: typeof SalesSequencesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/surveys/$surveyId/token': {
@@ -1353,6 +1371,48 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/surveys/$surveyId/token'
       preLoaderRoute: typeof ApiSurveysSurveyIdTokenRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/webhooks/email/$provider': {
+      id: '/api/webhooks/email/$provider'
+      path: '/api/webhooks/email/$provider'
+      fullPath: '/api/webhooks/email/$provider'
+      preLoaderRoute: typeof ApiWebhooksEmailProviderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/marketing/forms/$formId/': {
+      id: '/marketing/forms/$formId/'
+      path: '/'
+      fullPath: '/marketing/forms/$formId/'
+      preLoaderRoute: typeof MarketingFormsFormIdIndexRouteImport
+      parentRoute: typeof MarketingFormsFormIdRoute
+    }
+    '/marketing/forms/$formId/edit': {
+      id: '/marketing/forms/$formId/edit'
+      path: '/edit'
+      fullPath: '/marketing/forms/$formId/edit'
+      preLoaderRoute: typeof MarketingFormsFormIdEditRouteImport
+      parentRoute: typeof MarketingFormsFormIdRoute
+    }
+    '/marketing/surveys/$surveyId/': {
+      id: '/marketing/surveys/$surveyId/'
+      path: '/$surveyId'
+      fullPath: '/marketing/surveys/$surveyId/'
+      preLoaderRoute: typeof MarketingSurveysSurveyIdIndexRouteImport
+      parentRoute: typeof MarketingSurveysRoute
+    }
+    '/marketing/surveys/$surveyId/edit': {
+      id: '/marketing/surveys/$surveyId/edit'
+      path: '/$surveyId/edit'
+      fullPath: '/marketing/surveys/$surveyId/edit'
+      preLoaderRoute: typeof MarketingSurveysSurveyIdEditRouteImport
+      parentRoute: typeof MarketingSurveysRoute
+    }
+    '/marketing/templates/$templateId/edit': {
+      id: '/marketing/templates/$templateId/edit'
+      path: '/$templateId/edit'
+      fullPath: '/marketing/templates/$templateId/edit'
+      preLoaderRoute: typeof MarketingTemplatesTemplateIdEditRouteImport
+      parentRoute: typeof MarketingTemplatesRoute
     }
   }
 }
@@ -1484,6 +1544,8 @@ const rootRouteChildren: RootRouteChildren = {
   MarketingCompaniesIdRoute: MarketingCompaniesIdRoute,
   MarketingListsListIdRoute: MarketingListsListIdRoute,
   MarketingListsNewRoute: MarketingListsNewRoute,
+  SalesAutomationsIdRoute: SalesAutomationsIdRoute,
+  SalesAutomationsNewRoute: SalesAutomationsNewRoute,
   SalesDealsIdRoute: SalesDealsIdRoute,
   SalesProposalsProposalIdRoute: SalesProposalsProposalIdRoute,
   SalesSequencesIdRoute: SalesSequencesIdRoute,
@@ -1494,6 +1556,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketingCampaignsIndexRoute: MarketingCampaignsIndexRoute,
   MarketingCompaniesIndexRoute: MarketingCompaniesIndexRoute,
   MarketingListsIndexRoute: MarketingListsIndexRoute,
+  SalesAutomationsIndexRoute: SalesAutomationsIndexRoute,
   SalesDealsIndexRoute: SalesDealsIndexRoute,
   SalesSequencesIndexRoute: SalesSequencesIndexRoute,
   ApiSurveysSurveyIdTokenRoute: ApiSurveysSurveyIdTokenRoute,
