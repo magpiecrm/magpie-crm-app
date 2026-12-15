@@ -53,7 +53,7 @@ function StepFields({ step, flow, options, onChange, values }: { step: FlowStep;
       return (
         <div className="space-y-4">
           <FieldGrid>
-            <Field label="Go down Yes when">
+            <Field label="Take the Yes path when">
               <Select value={step.match} onChange={(e) => onChange({ ...step, match: e.target.value as 'all' | 'any' })} className={INPUT_CLASS}>
                 <option value="all">All of these hold</option>
                 <option value="any">Any of these holds</option>

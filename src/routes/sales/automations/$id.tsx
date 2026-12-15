@@ -109,7 +109,7 @@ function AutomationPage() {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <label className="inline-flex items-center gap-2 text-sm text-foreground mr-2">
             <Switch checked={a.enabled} onChange={(on) => setEnabled.mutate(on)} label="Switched on" disabled={setEnabled.isPending} />
-            {a.enabled ? 'On' : 'Off'}
+            {a.enabled ? 'Running' : 'Off'}
           </label>
           <Button variant="secondary" leftIcon={<Play className="w-4 h-4" />} onClick={() => setRunning(true)}>
             Run now

@@ -41,11 +41,11 @@ export const STEP_HINTS: Record<StepKind, string> = {
 }
 
 /** The colour a kind of step wears (icon tile), by what it is: flow control, messages, lists and data, deals and tasks, outside systems. */
-const FLOW = 'bg-violet-500/12 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300'
-const MESSAGE = 'bg-sky-500/12 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300'
-const DATA = 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300'
-const WORK = 'bg-amber-500/15 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300'
-const OUTSIDE = 'bg-slate-500/12 text-slate-700 dark:bg-slate-400/15 dark:text-slate-300'
+const FLOW = 'bg-violet-500/12 text-violet-700 dark:bg-violet-400/25 dark:text-violet-200'
+const MESSAGE = 'bg-sky-500/12 text-sky-700 dark:bg-sky-400/25 dark:text-sky-200'
+const DATA = 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/25 dark:text-emerald-200'
+const WORK = 'bg-amber-500/15 text-amber-800 dark:bg-amber-400/25 dark:text-amber-200'
+const OUTSIDE = 'bg-slate-500/12 text-slate-700 dark:bg-slate-400/25 dark:text-slate-200'
 
 export const STEP_TINTS: Record<StepKind, string> = {
   branch: FLOW,

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Zap, type LucideIcon } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { Field, INPUT_CLASS } from '../../../components/ui/Field'
 import { Notice } from '../../../components/ui/Notice'
@@ -12,13 +13,26 @@ import { defaultStep, isLogic, NEEDS_CONTACT, STEP_LABELS, type FlowStep, type S
 import { ConditionsEditor } from './ConditionsEditor'
 import { FlowCanvas } from './FlowCanvas'
 import { StepPanel } from './StepPanel'
+import { STEP_ICONS, STEP_TINTS } from './stepIcons'
 import { StepPicker } from './StepPicker'
 import { TriggerFields } from './TriggerFields'
+
+/** A panel's heading: the step's coloured icon beside its name. */
+function PanelTitle({ tile, icon: Icon, text }: { tile: string; icon: LucideIcon; text: string }) {
+  return (
+    <span className="flex items-center gap-3">
+      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${tile}`}>
+        <Icon className="h-[18px] w-[18px]" aria-hidden />
+      </span>
+      <h2 className="truncate text-lg font-semibold leading-6 tracking-[-0.015em] text-foreground">{text}</h2>
+    </span>
+  )
+}
 
 function Section({ title, description, children, bare = false }: { title?: string; description?: string; children: ReactNode; bare?: boolean }) {
   return (
     <section className={bare ? '' : 'rounded-xl border border-border bg-card p-4 sm:p-5'}>
-      {title && <h2 className="text-base font-medium text-foreground">{title}</h2>}
+      {title && <h2 className="text-lg font-semibold text-foreground">{title}</h2>}
       {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
       <div className={title ? 'mt-4' : ''}>{children}</div>
     </section>
@@ -146,7 +160,7 @@ export function AutomationEditor({
           <Switch id="automation-once" checked={draft.once_per_contact} onChange={(once_per_contact) => set({ once_per_contact })} label="Run once for each person" />
           <label htmlFor="automation-once" className="text-sm text-foreground cursor-pointer">
             Only once for each person
-            <span className="block text-[13px] text-muted-foreground">However often the trigger happens for them. Changing the trigger starts this afresh.</span>
+            <span className="block text-[13px] text-muted-foreground">If you change the trigger, everyone can run it again.</span>
           </label>
         </div>
       </Section>
@@ -169,7 +183,8 @@ export function AutomationEditor({
         side="right"
         clear
         className="!w-full sm:!w-[min(28rem,92vw)]"
-        title="When this happens"
+        label="When this happens"
+        title={<PanelTitle tile="bg-accent text-accent-foreground" icon={Zap} text="When this happens" />}
         footer={<Button type="button" variant="secondary" onClick={() => setSelected(null)}>Done</Button>}
       >
         <div className="px-5 py-4 space-y-6">
@@ -188,7 +203,8 @@ export function AutomationEditor({
         side="right"
         clear
         className="!w-full sm:!w-[min(28rem,92vw)]"
-        title={step ? `${n.get(step.id)}. ${STEP_LABELS[step.kind]}` : ''}
+        label={step ? `${n.get(step.id)}. ${STEP_LABELS[step.kind]}` : ''}
+        title={step ? <PanelTitle tile={STEP_TINTS[step.kind]} icon={STEP_ICONS[step.kind]} text={`${n.get(step.id)}. ${STEP_LABELS[step.kind]}`} /> : ''}
         footer={<Button type="button" variant="secondary" onClick={() => setSelected(null)}>Done</Button>}
       >
         {step && where && (

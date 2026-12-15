@@ -1,4 +1,4 @@
-import { Check, Plus, X, Zap } from 'lucide-react'
+import { Check, ChevronRight, Plus, X, Zap } from 'lucide-react'
 import { childLists, numbering, ROOT } from '../flow'
 import { describeStep, type AutomationOptions } from '../describe'
 import { isLogic, STEP_LABELS, type FlowStep } from '../types'
@@ -16,7 +16,7 @@ interface CanvasProps {
 }
 
 /** A card's width: 20rem, or what a phone has. */
-const CARD = 'w-[min(22rem,calc(100vw-6.5rem))]'
+const CARD = 'w-[min(22rem,calc(100vw-5rem))]'
 /** One lane of a branch: a card and its gutters. */
 const LANE = 'sm:w-[25rem]'
 const LINE = 'bg-muted-foreground/55'
@@ -28,7 +28,7 @@ export function FlowCanvas(props: CanvasProps) {
   const n = numbering(props.flow)
   const selected = props.selected === 'trigger'
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-muted/40 px-2 py-6 dark:bg-black/25 sm:px-3">
+    <div className="overflow-x-auto py-4 max-sm:-mx-1 sm:rounded-xl sm:border sm:border-border sm:bg-muted/40 sm:px-3 sm:py-6 dark:sm:bg-black/25">
       <div className="mx-auto flex w-max min-w-full flex-col items-center">
         <button
           type="button"
@@ -45,7 +45,7 @@ export function FlowCanvas(props: CanvasProps) {
             <span className="block truncate text-[13px] text-muted-foreground">{props.triggerText}</span>
             {props.triggerNote && <span className="block text-[13px] text-muted-foreground">{props.triggerNote}</span>}
           </span>
-          <span className="shrink-0 text-[13px] font-medium text-accent">Change</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         </button>
         <StepList steps={props.flow} listKey={ROOT} n={n} {...props} />
         <Line />
@@ -115,11 +115,9 @@ function LanePill({ step, label, index }: { step: FlowStep; label: string; index
   const no = step.kind === 'branch' && index === 1
   const tone = yes
     ? 'bg-emerald-500/15 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300'
-    : no
-      ? 'bg-rose-500/12 text-rose-800 dark:bg-rose-400/15 dark:text-rose-300'
-      : 'bg-muted text-foreground'
+    : 'bg-muted text-foreground'
   return (
-    <span className={`inline-flex max-w-[16rem] items-center gap-1 truncate rounded-full border border-border/60 px-3 py-1 text-xs font-semibold ${tone}`}>
+    <span className={`inline-flex max-w-[16rem] items-center gap-1 truncate rounded-full border border-border/60 px-3 py-1 text-[13px] font-semibold ${tone}`}>
       {yes && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
       {no && <X className="h-3.5 w-3.5 shrink-0" aria-hidden />}
       <span className="truncate">{label}</span>
@@ -146,8 +144,9 @@ function StepNode({ step, n, ...props }: CanvasProps & { step: FlowStep; n: Map<
         <span className="block text-sm font-semibold text-foreground">
           <span className="tabular-nums">{number}.</span> {STEP_LABELS[step.kind]}
         </span>
-        <span className="block truncate text-[13px] text-muted-foreground">{describeStep(step, props.flow, props.options)}</span>
+        <span className="block text-[13px] text-muted-foreground line-clamp-2 sm:truncate">{describeStep(step, props.flow, props.options)}</span>
       </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
     </button>
   )
   if (!isLogic(step)) return card

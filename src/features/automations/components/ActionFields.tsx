@@ -81,7 +81,7 @@ export function ActionFields({ action: a, options, onChange, values }: { action:
                 ))}
               </Select>
             </Field>
-            <Field label="Content">
+            <Field label="Email source">
               <Select value={a.templateId ?? ''} onChange={(e) => onChange({ ...a, templateId: e.target.value || null })} className={INPUT_CLASS}>
                 <option value="">Write it here</option>
                 {options?.templates.map((t) => (
@@ -103,7 +103,7 @@ export function ActionFields({ action: a, options, onChange, values }: { action:
             </Field>
           )}
           <Notice level="info">
-            An unsubscribe link is added. It isn't sent to anyone unsubscribed, bounced or opted out. Where daily sending limits apply, people found by prospect search get nothing from here: add them to a sequence instead.
+            An unsubscribe link is added, and no one unsubscribed, bounced or opted out is emailed. Under daily sending limits, people found by prospect search aren't emailed from here: use a sequence.
           </Notice>
         </div>
       )
