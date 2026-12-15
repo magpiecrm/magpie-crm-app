@@ -122,7 +122,7 @@ export function AutomationEditor({
         </Field>
       </Section>
 
-      <Section title="Flow" description="Click the trigger or a step to change it; + adds a step there. Branches meet again below them.">
+      <Section title="Flow" description="Click a step to edit it. + adds a step there.">
         <FlowCanvas
           flow={flow}
           options={options}
@@ -151,7 +151,7 @@ export function AutomationEditor({
         </div>
       </Section>
 
-      <div className="sticky bottom-0 z-10 -mx-1 flex flex-col-reverse gap-3 border-t border-border bg-background/95 px-1 py-3 sm:flex-row sm:items-center">
+      <div className="sticky bottom-0 z-10 flex flex-col gap-3 border-t border-border bg-background/95 py-3 sm:flex-row sm:items-center">
         <Button type="submit" isLoading={saving}>
           {submitLabel}
         </Button>
@@ -168,9 +168,9 @@ export function AutomationEditor({
         onClose={() => setSelected(null)}
         side="right"
         clear
-        className="sm:!w-[min(28rem,92vw)]"
+        className="!w-full sm:!w-[min(28rem,92vw)]"
         title="When this happens"
-        footer={<Button type="button" onClick={() => setSelected(null)}>Done</Button>}
+        footer={<Button type="button" variant="secondary" onClick={() => setSelected(null)}>Done</Button>}
       >
         <div className="px-5 py-4 space-y-6">
           <TriggerFields trigger={draft.trigger} onChange={(trigger) => set({ trigger })} options={options} />
@@ -187,9 +187,9 @@ export function AutomationEditor({
         onClose={() => setSelected(null)}
         side="right"
         clear
-        className="sm:!w-[min(28rem,92vw)]"
+        className="!w-full sm:!w-[min(28rem,92vw)]"
         title={step ? `${n.get(step.id)}. ${STEP_LABELS[step.kind]}` : ''}
-        footer={<Button type="button" onClick={() => setSelected(null)}>Done</Button>}
+        footer={<Button type="button" variant="secondary" onClick={() => setSelected(null)}>Done</Button>}
       >
         {step && where && (
           <div className="px-5 py-4">

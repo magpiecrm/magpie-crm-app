@@ -1,4 +1,4 @@
-import { Check, Plus, X, Zap } from 'lucide-react'
+import { Check, ChevronDown, Plus, X, Zap } from 'lucide-react'
 import { childLists, numbering, ROOT } from '../flow'
 import { describeStep, type AutomationOptions } from '../describe'
 import { isLogic, STEP_LABELS, type FlowStep } from '../types'
@@ -21,7 +21,7 @@ const CARD = 'w-[min(20rem,calc(100vw-7.5rem))]'
 const LANE = 'sm:w-[22rem]'
 const LINE = 'bg-muted-foreground/40'
 
-const Line = ({ short = false }: { short?: boolean }) => <div className={`mx-auto w-0.5 rounded-full ${LINE} ${short ? 'h-3' : 'h-5'}`} aria-hidden />
+const Line = ({ short = false }: { short?: boolean }) => <div className={`mx-auto w-0.5 rounded-full ${LINE} ${short ? 'h-2' : 'h-3.5'}`} aria-hidden />
 
 /** The flow top down: the trigger, then each step, with a "+" between to add one; branches side by side, meeting again below. */
 export function FlowCanvas(props: CanvasProps) {
@@ -34,16 +34,18 @@ export function FlowCanvas(props: CanvasProps) {
           type="button"
           onClick={() => props.onSelect('trigger')}
           aria-label={`When: ${props.triggerText}`}
-          className={`${CARD} flex items-center gap-3 rounded-xl border bg-accent/[0.07] p-3 text-left shadow-sm transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${selected ? 'border-accent ring-2 ring-accent/25' : 'border-accent/35'}`}
+          aria-pressed={selected}
+          className={`${CARD} flex items-center gap-3 rounded-xl border bg-card p-3 text-left shadow-sm transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${selected ? 'border-accent ring-2 ring-accent/25' : 'border-accent/50'}`}
         >
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
             <Zap className="h-[18px] w-[18px]" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-semibold text-accent">When</span>
-            <span className="block text-sm text-foreground">{props.triggerText}</span>
+            <span className="block text-[13px] font-semibold text-foreground">When</span>
+            <span className="block truncate text-[13px] text-muted-foreground">{props.triggerText}</span>
             {props.triggerNote && <span className="block text-[13px] text-muted-foreground">{props.triggerNote}</span>}
           </span>
+          <span className="shrink-0 rounded-md bg-accent/10 px-1.5 py-0.5 text-xs font-medium text-accent">Trigger</span>
         </button>
         <StepList steps={props.flow} listKey={ROOT} n={n} {...props} />
         <Line />
@@ -69,13 +71,14 @@ function AddHere({ onClick, label }: { onClick: () => void; label: string }) {
       >
         <Plus className="h-4 w-4" />
       </button>
-      <Line />
+      <Line short />
+      <ChevronDown className="-mt-1 h-3.5 w-3.5 text-muted-foreground/70" aria-hidden />
     </div>
   )
 }
 
 /** A lane with nothing in it yet: a place to put the first step, not a stray "+". */
-function EmptyLane({ onClick }: { onClick: () => void }) {
+function EmptyLane({ onClick, first = false }: { onClick: () => void; first?: boolean }) {
   return (
     <div className="flex flex-col items-center">
       <Line />
@@ -85,7 +88,7 @@ function EmptyLane({ onClick }: { onClick: () => void }) {
         aria-label="Add a step"
         className={`${CARD} flex h-14 items-center justify-center gap-2 rounded-xl border border-dashed border-muted-foreground/50 bg-card/60 text-[13px] font-medium text-muted-foreground transition-colors hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50`}
       >
-        <Plus className="h-4 w-4" aria-hidden /> Add a step
+        <Plus className="h-4 w-4" aria-hidden /> {first ? 'Add the first step' : 'Add a step'}
       </button>
       <Line short />
     </div>
@@ -93,7 +96,7 @@ function EmptyLane({ onClick }: { onClick: () => void }) {
 }
 
 function StepList({ steps, listKey, n, ...props }: CanvasProps & { steps: FlowStep[]; listKey: string; n: Map<string, number> }) {
-  if (!steps.length && listKey !== ROOT) return <EmptyLane onClick={() => props.onAdd(listKey, 0)} />
+  if (!steps.length) return <EmptyLane first={listKey === ROOT} onClick={() => props.onAdd(listKey, 0)} />
   return (
     <div className="flex flex-col items-center">
       <AddHere onClick={() => props.onAdd(listKey, 0)} label={steps.length ? 'Add a step here' : 'Add a step'} />
@@ -154,11 +157,11 @@ function StepNode({ step, n, ...props }: CanvasProps & { step: FlowStep; n: Map<
     <div className="flex flex-col items-center">
       {card}
       <Line />
-      <div className={`flex ${fork ? 'flex-col items-center gap-4 rounded-xl border border-dashed border-border p-3 sm:flex-row sm:items-stretch sm:gap-0 sm:border-0 sm:p-0' : 'flex-col items-center rounded-xl border border-dashed border-border bg-card/40 p-3'}`}>
+      <div className={`flex ${fork ? 'w-full flex-col items-center gap-3 sm:w-auto sm:flex-row sm:items-stretch sm:gap-0' : 'flex-col items-center rounded-xl border border-dashed border-border bg-card/40 p-3'}`}>
         {lists.map((l, i) => {
           const edge = lists.length === 1 ? '' : i === 0 ? 'sm:left-1/2 sm:right-0' : i === lists.length - 1 ? 'sm:left-0 sm:right-1/2' : 'sm:left-0 sm:right-0'
           return (
-            <div key={l.key} className={`relative flex flex-col items-center ${fork ? `${LANE} sm:px-3` : ''}`}>
+            <div key={l.key} className={`relative flex flex-col items-center ${fork ? `${LANE} max-sm:w-full max-sm:rounded-xl max-sm:border max-sm:border-dashed max-sm:border-border max-sm:bg-card/40 max-sm:p-3 sm:px-3` : ''}`}>
               {fork && <span className={`absolute top-0 hidden h-0.5 sm:block ${LINE} ${edge}`} aria-hidden />}
               {fork && <span className={`hidden h-4 w-0.5 rounded-full sm:block ${LINE}`} aria-hidden />}
               <LanePill step={step} label={l.label} index={i} />

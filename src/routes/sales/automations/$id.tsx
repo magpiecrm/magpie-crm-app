@@ -13,7 +13,6 @@ import {
   updateAutomationFn,
 } from '../../../server/functions'
 import type { AutomationInputData } from '../../../server/functions/automations'
-import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
 import { Notice } from '../../../components/ui/Notice'
 import { Switch } from '../../../components/ui/Switch'
@@ -97,17 +96,14 @@ function AutomationPage() {
       </Link>
       <header className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-6">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 mb-1">
-            <h1 className="text-2xl font-display text-foreground break-words">{a.name}</h1>
-            <Badge variant={a.enabled ? 'success' : 'default'}>{a.enabled ? 'On' : 'Off'}</Badge>
-          </div>
+          <h1 className="mb-1 text-2xl font-display text-foreground break-words">{a.name}</h1>
           <p className="text-sm text-muted-foreground">
             {describeTrigger(a.trigger, options)}
             {a.next_run_at && ` · next ${when(a.next_run_at)}`}
             {' · '}
             {(a.runs ?? 0).toLocaleString()} {a.runs === 1 ? 'run' : 'runs'}
             {data.waiting > 0 && ` · ${data.waiting} waiting`}
-            {a.once_per_contact && ` · once for each person (${data.ranFor.toLocaleString()} so far)`}
+            {a.once_per_contact && ` · once for each person${data.ranFor !== (a.runs ?? 0) ? ` (${data.ranFor.toLocaleString()} so far)` : ''}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -124,6 +120,7 @@ function AutomationPage() {
           <Button
             variant="ghost"
             aria-label="Delete automation"
+            title="Delete automation"
             onClick={async () => {
               const ok = await confirmDialog({
                 title: `Delete “${a.name}”?`,

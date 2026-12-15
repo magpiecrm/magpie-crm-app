@@ -1,11 +1,11 @@
-import { Bell, Clock, Columns2, GitBranch, Handshake, ListChecks, ListMinus, ListPlus, Mail, MoveRight, PencilLine, Repeat, Repeat2, Search, Split, Webhook, type LucideIcon } from 'lucide-react'
+import { Bell, Clock, Columns2, GitBranch, Handshake, ListChecks, ListMinus, ListPlus, Mail, MoveRight, PencilLine, Repeat2, Route, Search, Split, Webhook, type LucideIcon } from 'lucide-react'
 import type { StepKind } from '../types'
 
 export const STEP_ICONS: Record<StepKind, LucideIcon> = {
   wait: Clock,
   add_to_list: ListPlus,
   remove_from_list: ListMinus,
-  enroll_sequence: Repeat,
+  enroll_sequence: Route,
   send_email: Mail,
   create_task: ListChecks,
   create_deal: Handshake,
@@ -28,7 +28,7 @@ export const STEP_HINTS: Record<StepKind, string> = {
   for_each: 'Do steps for each person on a list or found',
   wait: 'Carry on after minutes, hours or days',
   add_to_list: 'Put them on a list',
-  remove_from_list: 'Take them off a list',
+  remove_from_list: 'Remove them from one of your lists',
   enroll_sequence: 'Start them on a sequence',
   send_email: 'From a template or written here',
   create_task: 'A to-do for your team',

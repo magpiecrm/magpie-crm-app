@@ -22,6 +22,7 @@ export function StepPicker({ onPick, onClose }: { onPick: (kind: StepKind) => vo
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <input
             type="search"
+            autoFocus
             aria-label="Search steps"
             placeholder="Search steps"
             value={q}
@@ -33,7 +34,7 @@ export function StepPicker({ onPick, onClose }: { onPick: (kind: StepKind) => vo
         {groups.map((g) => (
           <section key={g.title}>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-foreground/70">{g.title}</h3>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid auto-rows-fr gap-2 sm:grid-cols-2">
               {g.kinds.map((k) => {
                 const Icon = STEP_ICONS[k]
                 return (

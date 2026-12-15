@@ -1,4 +1,5 @@
 import { Field, FieldGrid, INPUT_CLASS } from '../../../components/ui/Field'
+import { Notice } from '../../../components/ui/Notice'
 import { Select } from '../../../components/ui/Select'
 import type { AutomationOptions } from '../describe'
 import { BUILTIN_FIELDS, MAX_PROSPECTS_PER_RUN, WAIT_UNITS, type AutomationAction, type WaitUnit } from '../types'
@@ -69,7 +70,7 @@ export function ActionFields({ action: a, options, onChange, values }: { action:
     case 'send_email':
       return (
         <div className="space-y-4">
-          <FieldGrid>
+          <div className="space-y-4">
             <Field label="From">
               <Select value={a.senderId === null ? '' : String(a.senderId)} onChange={(e) => onChange({ ...a, senderId: e.target.value ? Number(e.target.value) : null })} className={INPUT_CLASS}>
                 <option value="">The default sender</option>
@@ -80,7 +81,7 @@ export function ActionFields({ action: a, options, onChange, values }: { action:
                 ))}
               </Select>
             </Field>
-            <Field label="Email">
+            <Field label="Content">
               <Select value={a.templateId ?? ''} onChange={(e) => onChange({ ...a, templateId: e.target.value || null })} className={INPUT_CLASS}>
                 <option value="">Write it here</option>
                 {options?.templates.map((t) => (
@@ -90,7 +91,7 @@ export function ActionFields({ action: a, options, onChange, values }: { action:
                 ))}
               </Select>
             </Field>
-          </FieldGrid>
+          </div>
           <Field label="Subject">
             <input value={a.subject} onChange={(e) => onChange({ ...a, subject: e.target.value })} className={INPUT_CLASS} maxLength={300} />
             <InsertValue values={values} onPick={(k) => onChange({ ...a, subject: add(a.subject, k) })} />
@@ -101,9 +102,9 @@ export function ActionFields({ action: a, options, onChange, values }: { action:
               <InsertValue values={values} onPick={(k) => onChange({ ...a, body: add(a.body, k) })} />
             </Field>
           )}
-          <p className="text-[13px] text-muted-foreground">
+          <Notice level="info">
             An unsubscribe link is added. It isn't sent to anyone unsubscribed, bounced or opted out. Where daily sending limits apply, people found by prospect search get nothing from here: add them to a sequence instead.
-          </p>
+          </Notice>
         </div>
       )
 
