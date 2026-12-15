@@ -1113,7 +1113,9 @@ export function ProspectSearch() {
           {mode === 'people' && searching && searching.items.length > 0 && (
             <div className="px-6 py-3 flex items-center justify-center gap-2 text-[11px] text-muted-foreground">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>Still searching: more people will appear here as they're found.</span>
+              <span>
+                {searching.items.length} of the {peopleSearch?.count ?? EMPTY_PEOPLE_FORM.count} asked for so far. Still searching: more people will appear here as they're found.
+              </span>
             </div>
           )}
 

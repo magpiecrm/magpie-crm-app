@@ -41,7 +41,10 @@ key), with the app's actions as tools.
     holds the search hits a page didn't use for 1h, so the next page or
     top-up doesn't pay for another request (who a verified search's batch
     finds in the few minutes it goes on after the time limit cut it short
-    is held the same way: `verifiedPeopleSource.ts` `createCutShortBatches`,
+    is held the same way: `verifiedPeopleSource.ts` `createCutShortBatches`;
+    where the host says a page is filled (`hostFillPage`) a search goes on
+    through the places left until it has the people asked for, up to 25
+    minutes, watched or not, and a page still short says why;
     and so is who one with Hiring or Funding found whose employer was still
     being checked when its page ended, for the next page, which shows those
     that pass: `search.ts` `holdWaiting`), and `searchRuns.ts` holds a

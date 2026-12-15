@@ -46,6 +46,8 @@ interface HostAnswer {
   signals: boolean
   /** Small companies may be searched once with no job title (search.ts); on unless the host turns it off. */
   noTitleBatches: boolean
+  /** A verified search's page goes on until it has the people asked for (verifiedPeopleSource.ts). */
+  fillPage: boolean
   /**
    * Companies one round of a verified search may go inside (search.ts warmRound), where the host
    * searches each company once for all the job titles; null where it searches title by title.
@@ -235,6 +237,11 @@ export function hostCompaniesPerRound(): number | null {
   return env.prospectingManaged() ? (g.__hostRules?.companiesPerRound ?? null) : null
 }
 
+/** Whether the host has said a verified search's page goes on until it's full. */
+export function hostFillPage(): boolean {
+  return env.prospectingManaged() && g.__hostRules?.fillPage === true
+}
+
 export function profileLookupsFree(): boolean {
   return env.prospectingManaged() && g.__hostRules?.profileLookupsFree === true
 }
@@ -273,6 +280,7 @@ export async function refreshHostRules(fetchImpl: typeof fetch = fetch): Promise
       webSearch: body?.webSearch === true,
       signals: body?.signals === true,
       noTitleBatches: body?.noTitleBatches !== false,
+      fillPage: body?.fillPage === true,
       companiesPerRound: perRoundFrom(body?.companiesPerRound),
       webPeopleSearch: body?.peopleSearch === 'web',
       verifiedPeopleSearch: body?.verifiedPeopleSearch === true,

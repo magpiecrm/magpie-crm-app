@@ -29,6 +29,7 @@
 // log, usage and streaming all stay in one place.
 
 import { env } from '../env'
+import { hostFillPage } from './hostRules'
 import { requireSocialFetchKey } from './settings'
 import { classifySeniority } from './seniority'
 import { logSearch, newSearchId } from './searchLog'
@@ -65,6 +66,22 @@ const MAX_ASKED = 200
 const MAX_ROUNDS = 3
 /** No further batch is started after this long, so a search ends within about 15 minutes. */
 const NO_NEW_ROUND_AFTER_MS = 8 * 60_000
+/**
+ * Where the host says a page is filled (hostRules.ts `hostFillPage`), a search goes on by
+ * itself until it has the people asked for: 8 in 90 of the dev copy's pages filled (Dec 2026),
+ * and the rest stopped at three batches, at one that found nobody, or at a batch's seven
+ * minutes, with Load more the only way on. It works through the cities or companies left,
+ * each batch to its end, whether or not anyone's still watching (the result is kept:
+ * searchRuns.ts), and stops only when the page is full, nothing is left to search, or this
+ * long has gone. The host runs two searches at a time for every workspace, which is why
+ * it's the host's to allow.
+ */
+const FILL_MS = 25 * 60_000
+/** No further batch is started after this long of filling a page. */
+const FILL_NO_NEW_ROUND_AFTER_MS = 20 * 60_000
+const FILL_MAX_ROUNDS = 12
+/** Batches in a row that find nobody before a page being filled gives up on the rest. */
+const FILL_EMPTY_ROUNDS = 2
 /**
  * How long a batch the time limit cut short goes on at the host after its page
  * is shown. Some are reading their last profiles and websites by then (6 of
@@ -510,6 +527,8 @@ export interface VerifiedDeps {
   funnel?: VerifiedFunnel
   /** Where cut-short batches are held (tests). */
   cutShort?: CutShortBatches
+  /** Whether a page goes on until it's full (the host's rule; tests). */
+  fillPage?: () => boolean
 }
 
 /**
@@ -553,6 +572,7 @@ export async function verifiedPeopleSearch(
 
   const searchId = newSearchId()
   const startedAt = now()
+  const fill = (deps.fillPage ?? hostFillPage)()
   const company = input.company ?? null
   const sizes = [...new Set((input.companySizes ?? []).flatMap((b) => BUCKET_TO_BANDS[b] ?? []))]
   // Applied here rather than by the host, so more are asked for (only ever a ceiling).
@@ -689,7 +709,8 @@ export async function verifiedPeopleSearch(
         if (stop === 'full' && (earlier.running || since?.status === 'running')) leftUnread = true
       }
       while (stop === 'time limit' && usable() < count) {
-        if (now() - roundStartedAt >= MAX_WAIT_MS) {
+        // A page being filled reads each batch to its end, inside the time the whole page has.
+        if (fill ? now() - startedAt >= FILL_MS : now() - roundStartedAt >= MAX_WAIT_MS) {
           outOfTime = true
           break
         }
@@ -745,17 +766,23 @@ export async function verifiedPeopleSearch(
     if (!earlier && !heldWaiting) return empty([BUSY])
     warnings.push(BUSY)
   }
-  while (
-    stop === 'done' &&
-    rounds > 0 &&
-    !warnings.length &&
-    usable() < count &&
-    roundFound > 0 &&
-    rounds < MAX_ROUNDS &&
-    now() - startedAt < NO_NEW_ROUND_AFTER_MS &&
-    opts.listening?.() &&
-    funnel.nextRound()
-  ) {
+  /** Batches in a row, up to the last, that found nobody. */
+  let emptyRounds = 0
+  const goesOn = () => {
+    // Cities that found nobody say the next won't either: a page being filled tries one more batch all the same.
+    if (roundFound > 0) emptyRounds = 0
+    else emptyRounds++
+    if (fill) return emptyRounds < FILL_EMPTY_ROUNDS && rounds < FILL_MAX_ROUNDS && now() - startedAt < FILL_NO_NEW_ROUND_AFTER_MS
+    return emptyRounds === 0 && rounds < MAX_ROUNDS && now() - startedAt < NO_NEW_ROUND_AFTER_MS && Boolean(opts.listening?.())
+  }
+  /** A page being filled stopped short with cities or companies still to search. */
+  let gaveUp = false
+  while (stop === 'done' && rounds > 0 && !warnings.length && usable() < count) {
+    if (!goesOn()) {
+      gaveUp = fill
+      break
+    }
+    if (!funnel.nextRound()) break
     if (!(await runRound())) stop = 'source failed'
   }
 
@@ -802,6 +829,14 @@ export async function verifiedPeopleSearch(
   // page isn't read as nobody being there. Its place wasn't moved on, so searching again repeats it.
   if (cutOff && !warnings.length) {
     warnings.push(shown ? 'The search was cut off before it finished. Search again to carry on.' : "The search was cut off before it finished, so this isn't everyone. Search again in a moment.")
+  }
+  // A page that was to be filled and isn't says why, and what carries on.
+  if (fill && shown < count && !warnings.length && rounds > 0 && stop !== 'source failed') {
+    const sofar = input.cursor ? (shown ? `Found ${shown} more` : 'No more found yet') : `Found ${shown} of the ${count} asked for`
+    // Out of places that find anyone, rather than out of time.
+    const dry = gaveUp && emptyRounds >= FILL_EMPTY_ROUNDS
+    if (kept.nextCursor) warnings.push(dry ? `${sofar}: the last places searched had nobody. Load more tries the rest.` : `${sofar} in the time one search runs. Load more carries on.`)
+    else if (shown || !input.cursor) warnings.push(`${sofar}: that's everyone this search finds. Other job titles or fewer filters find more.`)
   }
   // A Load more that found nobody, with nothing after it: said, rather than the button just going.
   if (input.cursor && shown === 0 && !kept.nextCursor && !warnings.length) warnings.push("No more found: that's everyone this search finds.")

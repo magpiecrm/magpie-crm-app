@@ -516,6 +516,57 @@ describe('verifiedPeopleSearch', () => {
         expect(r.sent).toHaveLength(2)
       })
 
+      describe('where the host says a page is filled', () => {
+        const fill = (r: ReturnType<typeof rounds>, opts: { listening?: () => boolean } = {}, now: () => number = () => 0, next: string | null = null) => {
+          r.f.finish = vi.fn(() => ({ counts: {}, usage: {}, details: [], resumed: false, nextCursor: next }))
+          return verifiedPeopleSearch({ titles: ['Founder'], count: 10 }, opts, { calls: r.c, sleep: async () => {}, now, funnel: r.f, fillPage: () => true })
+        }
+
+        it('goes on past three batches, and past one that found nobody, with nobody watching, until the page is full', async () => {
+          const r = rounds([1, 1, 0, 2, 3, 5], 9)
+          const page = await fill(r, { listening: () => false })
+          expect(page.items).toHaveLength(10)
+          expect(r.sent).toHaveLength(6)
+          expect(page.warnings).toEqual([])
+          expect(logSearch).toHaveBeenLastCalledWith(expect.objectContaining({ stop: 'full' }))
+        })
+
+        it('gives up on the rest after two batches in a row that found nobody, and says so', async () => {
+          const r = rounds([3, 0, 0, 5], 9)
+          const page = await fill(r, {}, () => 0, 'places:18')
+          expect(r.sent).toHaveLength(3)
+          expect(page.warnings).toEqual(['Found 3 of the 10 asked for: the last places searched had nobody. Load more tries the rest.'])
+        })
+
+        it("says it's everyone when there's nowhere left to search", async () => {
+          const r = rounds([2, 1], 2)
+          const page = await fill(r)
+          expect(r.sent).toHaveLength(2)
+          expect(page.warnings).toEqual(["Found 3 of the 10 asked for: that's everyone this search finds. Other job titles or fewer filters find more."])
+        })
+
+        it('starts no batch after twenty minutes, and says Load more carries on', async () => {
+          const r = rounds([1, 1, 1, 1], 9)
+          let t = 0
+          // Each batch takes eleven minutes.
+          const poll = r.c.poll
+          r.c.poll = async () => {
+            t += 11 * 60_000
+            return poll()
+          }
+          const page = await fill(r, {}, () => t, 'places:12')
+          expect(r.sent).toHaveLength(2)
+          expect(page.warnings).toEqual(['Found 2 of the 10 asked for in the time one search runs. Load more carries on.'])
+        })
+
+        it("isn't how a page goes where the host hasn't said so", async () => {
+          const r = rounds([1, 1, 1, 1, 1])
+          const page = await run(r, { listening: () => true })
+          expect(r.sent).toHaveLength(3)
+          expect(page.warnings).toEqual([])
+        })
+      })
+
       it('only goes on for someone who is still there', async () => {
         const left = rounds([1, 1])
         await run(left, { listening: () => false })
