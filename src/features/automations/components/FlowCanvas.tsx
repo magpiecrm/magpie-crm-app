@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Plus, X, Zap } from 'lucide-react'
+import { Check, Plus, X, Zap } from 'lucide-react'
 import { childLists, numbering, ROOT } from '../flow'
 import { describeStep, type AutomationOptions } from '../describe'
 import { isLogic, STEP_LABELS, type FlowStep } from '../types'
@@ -16,10 +16,10 @@ interface CanvasProps {
 }
 
 /** A card's width: 20rem, or what a phone has. */
-const CARD = 'w-[min(20rem,calc(100vw-7.5rem))]'
+const CARD = 'w-[min(22rem,calc(100vw-6.5rem))]'
 /** One lane of a branch: a card and its gutters. */
-const LANE = 'sm:w-[22rem]'
-const LINE = 'bg-muted-foreground/40'
+const LANE = 'sm:w-[25rem]'
+const LINE = 'bg-muted-foreground/55'
 
 const Line = ({ short = false }: { short?: boolean }) => <div className={`mx-auto w-0.5 rounded-full ${LINE} ${short ? 'h-2' : 'h-3.5'}`} aria-hidden />
 
@@ -28,24 +28,24 @@ export function FlowCanvas(props: CanvasProps) {
   const n = numbering(props.flow)
   const selected = props.selected === 'trigger'
   return (
-    <div className="overflow-x-auto rounded-lg border border-border/70 bg-muted/30 px-3 py-6">
+    <div className="overflow-x-auto rounded-xl border border-border bg-muted/40 px-2 py-6 dark:bg-black/25 sm:px-3">
       <div className="mx-auto flex w-max min-w-full flex-col items-center">
         <button
           type="button"
           onClick={() => props.onSelect('trigger')}
           aria-label={`When: ${props.triggerText}`}
           aria-pressed={selected}
-          className={`${CARD} flex items-center gap-3 rounded-xl border bg-card p-3 text-left shadow-sm transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${selected ? 'border-accent ring-2 ring-accent/25' : 'border-accent/50'}`}
+          className={`${CARD} flex items-center gap-3 rounded-xl border bg-card p-3 text-left shadow-sm transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${selected ? 'border-accent bg-accent/[0.06] ring-2 ring-accent/30' : 'border-border dark:border-white/15'}`}
         >
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
             <Zap className="h-[18px] w-[18px]" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-semibold text-foreground">When</span>
+            <span className="block text-sm font-semibold text-foreground">When</span>
             <span className="block truncate text-[13px] text-muted-foreground">{props.triggerText}</span>
             {props.triggerNote && <span className="block text-[13px] text-muted-foreground">{props.triggerNote}</span>}
           </span>
-          <span className="shrink-0 rounded-md bg-accent/10 px-1.5 py-0.5 text-xs font-medium text-accent">Trigger</span>
+          <span className="shrink-0 text-[13px] font-medium text-accent">Change</span>
         </button>
         <StepList steps={props.flow} listKey={ROOT} n={n} {...props} />
         <Line />
@@ -71,8 +71,7 @@ function AddHere({ onClick, label }: { onClick: () => void; label: string }) {
       >
         <Plus className="h-4 w-4" />
       </button>
-      <Line short />
-      <ChevronDown className="-mt-1 h-3.5 w-3.5 text-muted-foreground/70" aria-hidden />
+      <Line />
     </div>
   )
 }
@@ -138,16 +137,17 @@ function StepNode({ step, n, ...props }: CanvasProps & { step: FlowStep; n: Map<
       onClick={() => props.onSelect(step.id)}
       aria-label={`Step ${number}: ${STEP_LABELS[step.kind]}`}
       aria-pressed={on}
-      className={`${CARD} flex items-center gap-3 rounded-xl border bg-card p-3 text-left shadow-sm transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${on ? 'border-accent ring-2 ring-accent/25' : 'border-border'}`}
+      className={`${CARD} flex items-center gap-3 rounded-xl border bg-card p-3 text-left shadow-sm transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${on ? 'border-accent bg-accent/[0.06] ring-2 ring-accent/30' : 'border-border dark:border-white/15'}`}
     >
       <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${STEP_TINTS[step.kind]}`}>
         <Icon className="h-[18px] w-[18px]" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-semibold text-foreground">{STEP_LABELS[step.kind]}</span>
+        <span className="block text-sm font-semibold text-foreground">
+          <span className="tabular-nums">{number}.</span> {STEP_LABELS[step.kind]}
+        </span>
         <span className="block truncate text-[13px] text-muted-foreground">{describeStep(step, props.flow, props.options)}</span>
       </span>
-      <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">{number}</span>
     </button>
   )
   if (!isLogic(step)) return card

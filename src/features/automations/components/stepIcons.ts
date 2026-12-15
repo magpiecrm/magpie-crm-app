@@ -22,22 +22,22 @@ export const STEP_ICONS: Record<StepKind, LucideIcon> = {
 
 /** What each step does, in the picker. */
 export const STEP_HINTS: Record<StepKind, string> = {
-  branch: 'Go one way or another on a condition',
-  switch: 'A path for each value, and one for the rest',
-  parallel: 'Do several things at once, then carry on',
-  for_each: 'Do steps for each person on a list or found',
-  wait: 'Carry on after minutes, hours or days',
+  branch: 'Take one path or the other',
+  switch: 'A path for each value',
+  parallel: 'Do several things at once',
+  for_each: 'Run steps once per person',
+  wait: 'Carry on after a delay',
   add_to_list: 'Put them on a list',
-  remove_from_list: 'Remove them from one of your lists',
+  remove_from_list: 'Remove them from a list',
   enroll_sequence: 'Start them on a sequence',
-  send_email: 'From a template or written here',
+  send_email: 'Use a template or write one',
   create_task: 'A to-do for your team',
-  create_deal: 'Open a deal in a pipeline',
-  move_deal: 'Move their deal to a stage',
+  create_deal: 'In a pipeline you choose',
+  move_deal: 'To another stage',
   update_field: 'Set one of their fields',
   notify_team: 'In the bell and on phones',
-  webhook: 'Send the run to Zapier, Make or your systems',
-  find_prospects: 'Search for people and save them to a list',
+  webhook: 'Call Zapier, Make or your API',
+  find_prospects: 'Find people and save them',
 }
 
 /** The colour a kind of step wears (icon tile), by what it is: flow control, messages, lists and data, deals and tasks, outside systems. */

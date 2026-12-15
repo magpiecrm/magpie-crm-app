@@ -15,9 +15,9 @@ import { StepPanel } from './StepPanel'
 import { StepPicker } from './StepPicker'
 import { TriggerFields } from './TriggerFields'
 
-function Section({ title, description, children }: { title?: string; description?: string; children: ReactNode }) {
+function Section({ title, description, children, bare = false }: { title?: string; description?: string; children: ReactNode; bare?: boolean }) {
   return (
-    <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
+    <section className={bare ? '' : 'rounded-xl border border-border bg-card p-4 sm:p-5'}>
       {title && <h2 className="text-base font-medium text-foreground">{title}</h2>}
       {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
       <div className={title ? 'mt-4' : ''}>{children}</div>
@@ -122,7 +122,7 @@ export function AutomationEditor({
         </Field>
       </Section>
 
-      <Section title="Flow" description="Click a step to edit it. + adds a step there.">
+      <Section bare title="Flow" description="Click a step to edit it. + adds a step there.">
         <FlowCanvas
           flow={flow}
           options={options}
@@ -151,7 +151,7 @@ export function AutomationEditor({
         </div>
       </Section>
 
-      <div className="sticky bottom-0 z-10 flex flex-col gap-3 border-t border-border bg-background/95 py-3 sm:flex-row sm:items-center">
+      <div className="sticky bottom-0 z-10 flex flex-col gap-3 border-t border-border bg-background py-3 sm:flex-row sm:items-center">
         <Button type="submit" isLoading={saving}>
           {submitLabel}
         </Button>
