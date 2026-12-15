@@ -361,7 +361,8 @@ export function BlockRenderer({
             sandbox="allow-same-origin"
             srcDoc={block.content}
             className="w-full border-0 pointer-events-none select-none"
-            style={{ minHeight: '600px', height: 'auto' }}
+            // A whole document gets room to show; a paragraph kept as HTML (parser.ts) is as tall as it is.
+            style={{ minHeight: /<(html|body|table)[\s>]/i.test(block.content) ? '600px' : '32px', height: 'auto' }}
             title="HTML Block Preview"
 
             onLoad={(e) => {

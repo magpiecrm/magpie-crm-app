@@ -29,8 +29,27 @@ describe('loadDesign', () => {
     expect(textOf(blocks)).toContain('Our spring update is out.')
   })
 
+  it("keeps the links in an email's own text, and where they go, through the builder and out again", () => {
+    const html =
+      '<html><body><p>Hello,</p><p>See <a href="https://example.test/pricing">our new pricing</a> and the <a href="https://example.test/changelog">changelog</a>.</p>' +
+      '<p><a href="https://example.test/updates/spring?ref=campaign">Read the full update</a></p><table><tr><td style="color: #333">Or <a href="{{ unsubscribe }}">unsubscribe</a></td></tr></table>' +
+      '<p>Thanks for reading,<br>Sam Seller</p></body></html>'
+    const { blocks, globalStyle } = loadDesign(html)
+    const sent = compileHTML(blocks, globalStyle)
+    for (const href of ['https://example.test/pricing', 'https://example.test/changelog', 'https://example.test/updates/spring?ref=campaign', '{{ unsubscribe }}']) {
+      expect(sent).toContain(`href="${href}"`)
+    }
+    expect(sent).toContain('>our new pricing</a>')
+    // Plain paragraphs are still text blocks to edit, with their line breaks.
+    expect(blocks.find((b) => b.content === 'Hello,')?.type).toBe('text')
+    expect(blocks.find((b) => b.content.startsWith('Thanks'))).toMatchObject({ type: 'text', content: 'Thanks for reading,\nSam Seller' })
+    expect(sent).toContain('Thanks for reading,<br />Sam Seller')
+  })
+
   it('opens empty for no body, and for the old placeholder body', () => {
     expect(loadDesign('').blocks).toEqual([])
     expect(loadDesign('<html><body><h1>Hello!</h1><p>This is a test campaign.</p></body></html>').blocks).toEqual([])
+    // An email of somebody's that happens to say so is theirs.
+    expect(textOf(loadDesign('<html><body><p>Hi Sam,</p><p>This is a test campaign. Tell me how it looks.</p></body></html>').blocks)).toContain('Tell me how it looks.')
   })
 })

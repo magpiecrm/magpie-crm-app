@@ -68,10 +68,11 @@ export function loadDesign(html: string): BuilderDesign {
   const embedded = extractDesign(html)
   if (embedded) return embedded
 
-  // The placeholder body early versions gave a brand-new campaign. Only its own
-  // sentence marks it: a greeting ("Hello!") is in plenty of real emails, which
-  // would open as an empty canvas and be saved over.
-  if (html.includes('This is a test campaign.')) return blank
+  // The placeholder body early versions gave a brand-new campaign: nothing but its
+  // own sentence, under its greeting. An email that only has that sentence in it
+  // is somebody's, and would open as an empty canvas and be saved over.
+  const words = html.replace(/<(style|title|head)[\s\S]*?<\/\1>|<[^>]+>/gi, ' ').replace(/\s+/g, ' ').trim()
+  if (/^(Hello!? )?This is a test campaign\.$/.test(words)) return blank
 
   try {
     const parsedBlocks = parseHTMLToBlocks(html)

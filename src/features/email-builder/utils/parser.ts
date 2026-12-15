@@ -1,6 +1,22 @@
 import type { EmailBlock } from '../types'
 
 const INLINE_TAGS = ['span', 'strong', 'b', 'i', 'em', 'u', 'a', 'br']
+/** Table parts, which can't stand alone in a block's own cell: their contents go in a div. */
+const CELL_TAGS = ['td', 'th', 'tr', 'tbody', 'table', 'li']
+
+/** The links in or of an element that go somewhere (a merge tag such as {{ unsubscribe }} counts). */
+const realLinks = (el: HTMLElement): Element[] =>
+  [...(el.tagName.toLowerCase() === 'a' ? [el] : []), ...Array.from(el.querySelectorAll('a'))].filter((a) => {
+    const href = a.getAttribute('href')?.trim()
+    return Boolean(href && href !== '#')
+  })
+
+/** An element's words, with each <br> as the line break a text block keeps. */
+const textWithBreaks = (el: HTMLElement): string => {
+  const copy = el.cloneNode(true) as HTMLElement
+  for (const br of Array.from(copy.querySelectorAll('br'))) br.replaceWith('\n')
+  return (copy.textContent ?? '').split('\n').map((line) => line.trim()).join('\n').trim()
+}
 const FOLDABLE_BG_TYPES = new Set<EmailBlock['type']>(['title', 'text', 'logo'])
 
 const extractPx = (value?: string): number | undefined => {
@@ -184,6 +200,12 @@ export const parseHTMLToBlocks = (html: string): EmailBlock[] => {
         }
       }
 
+      // A link that isn't a button, on its own: kept as it was written, as below.
+      if (tagName === 'a' && realLinks(el).length) {
+        target.push({ id: nextId(), type: 'html', content: el.outerHTML })
+        return
+      }
+
       const hasText = el.textContent?.trim()
       const childElements = Array.from(el.childNodes).filter(n => n.nodeType === Node.ELEMENT_NODE) as HTMLElement[]
       const hasOnlyInlineOrNoElements = childElements.every(child =>
@@ -194,7 +216,13 @@ export const parseHTMLToBlocks = (html: string): EmailBlock[] => {
       )
 
       if (hasText && (childElements.length === 0 || hasOnlyInlineOrNoElements)) {
-        const text = el.textContent?.trim() || ''
+        // Text with a link in it: a text block holds words only, so the link (and where it goes) would be
+        // lost on saving. Kept as the HTML it was written as, which the builder shows and sends untouched.
+        if (realLinks(el).length) {
+          target.push({ id: nextId(), type: 'html', content: CELL_TAGS.includes(tagName) ? `<div${el.getAttribute('style') ? ` style="${el.getAttribute('style')!.replace(/"/g, '&quot;')}"` : ''}>${el.innerHTML}</div>` : el.outerHTML })
+          return
+        }
+        const text = textWithBreaks(el)
         let styles = getElementStyles(el)
 
         // A block-level wrapper (e.g. <td>/<p>) often carries no styling of its own

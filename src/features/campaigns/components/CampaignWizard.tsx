@@ -817,7 +817,7 @@ export function CampaignWizard({ onClose, campaignId, initialTemplateId }: Campa
                   <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
                     {hasDesign
                       ? 'Edit it in the builder, or start again from a template.'
-                      : 'Written as HTML. The builder turns it into blocks to edit, so some styling may change; nothing is replaced until you save there. Or edit the HTML below.'}
+                      : 'Written as HTML. The builder turns it into blocks to edit, so some styling may change (links are kept); nothing is replaced until you save there. Or edit the HTML below.'}
                   </p>
                 </div>
                 <div className="flex shrink-0 gap-2 max-sm:[&>button]:flex-1">
