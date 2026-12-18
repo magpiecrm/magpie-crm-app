@@ -45,6 +45,7 @@ and the line here with the fix.
 - **S1 Sign in and out** — auto [`signin`]. Right password opens Collection; wrong one says so and stays on the login page; signing out ends the session (going back doesn't reopen it).
 - **S2 View-only session** — hunt. A view link from the host (`/auth/view`, minted with the stack's `SIGN_IN_LINK_SECRET`) opens the workspace; every change is refused with a clear message; it ends after an hour.
 - **S3 Change password** — hunt. Settings → Team: the new one works, the old one doesn't.
+- **S4 Through an update** — hunt. Restart the app while a page is open: a page that only reads data waits and fills in once it's back (up to 30 seconds), rather than an error; a change made while it's down says it couldn't reach the workspace, and isn't made twice. A page opened before an update that calls something the new version doesn't have says the app was updated and offers Reload. `docker stop` lets running requests finish (up to 15 seconds) before the app exits.
 
 ## Contacts and lists
 

@@ -17,6 +17,7 @@ import { checkAuthFn } from '../server/functions'
 import { copilotStore } from '../features/copilot/copilotStore'
 import { ConfirmHost } from '../components/ui/confirm'
 import { Toaster } from '../components/ui/toast'
+import { AppUpdatedNotice } from '../components/AppUpdatedNotice'
 
 import appCss from '../styles.css?url'
 import { APP_NAME } from '../brand'
@@ -338,6 +339,7 @@ function RootDocument() {
           </div>
           <ConfirmHost />
           <Toaster />
+          <AppUpdatedNotice />
           <TanStackDevtools
             config={{
               position: 'bottom-right',

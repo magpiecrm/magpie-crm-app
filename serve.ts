@@ -85,12 +85,25 @@ const server = Bun.serve({
 
 console.log(`[serve] Listening on http://${server.hostname}:${server.port}`)
 
-// Save usage counts still waiting to be written (see src/server/usage.ts)
-// before the process stops, e.g. on `docker stop` or a redeploy.
+// How long a stop (`docker stop`, an upgrade) waits for requests already
+// running to answer. The host's upgrade gives the copy 20 seconds before it
+// kills it; a copilot reply or a long save still running at the end is cut off.
+const DRAIN_MS = 15_000
+
+// On stop: save usage counts still waiting to be written (see
+// src/server/usage.ts), stop taking requests (the proxy in front holds new ones
+// until the next copy is up), and give those running time to answer.
+let stopping = false
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-  process.on(signal, () => {
+  process.on(signal, async () => {
+    if (stopping) return
+    stopping = true
     ;(globalThis as any).__usageFlush?.()
     server.stop()
+    const until = Date.now() + DRAIN_MS
+    if (server.pendingRequests) console.log(`[serve] ${signal}: taking no new requests, waiting for ${server.pendingRequests} running`)
+    while (server.pendingRequests > 0 && Date.now() < until) await Bun.sleep(100)
+    if (server.pendingRequests) console.log(`[serve] Stopping with ${server.pendingRequests} still running`)
     process.exit(0)
   })
 }

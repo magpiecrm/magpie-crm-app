@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'fs'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OTHER_SITE_REFUSED, ownPagesRoute } from './ownPages'
-import { UNREACHABLE, startInstance, workspaceFetch } from './start'
+import { APP_UPDATED, UNREACHABLE, startInstance, workspaceFetch } from './start'
 
 const reply = (status: number, type: string | null) =>
   new Response(status === 204 ? null : 'x', { status, headers: type ? { 'content-type': type } : {} })
@@ -114,21 +114,60 @@ describe('routes that go by the session cookie', () => {
   })
 })
 
+const POST = { method: 'POST' }
+
 describe('workspaceFetch', () => {
   it("passes the app's own replies through, errors included", async () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply(500, 'application/json')))
     expect((await workspaceFetch('/_serverFn/x')).status).toBe(500)
   })
 
-  it('says the workspace is unreachable for a dropped connection or a proxy error page while it restarts', async () => {
+  it('says a change could not reach the workspace, without sending it again, for a dropped connection or a proxy error page', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))))
-    await expect(workspaceFetch('/_serverFn/x')).rejects.toThrow(UNREACHABLE)
+    await expect(workspaceFetch('/_serverFn/x', POST)).rejects.toThrow(UNREACHABLE)
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 502 })))
-    await expect(workspaceFetch('/_serverFn/x')).rejects.toThrow(UNREACHABLE)
+    await expect(workspaceFetch('/_serverFn/x', POST)).rejects.toThrow(UNREACHABLE)
     vi.stubGlobal('fetch', vi.fn(async () => reply(502, 'text/plain')))
-    await expect(workspaceFetch('/_serverFn/x')).rejects.toThrow(UNREACHABLE)
+    await expect(workspaceFetch('/_serverFn/x', POST)).rejects.toThrow(UNREACHABLE)
     vi.stubGlobal('fetch', vi.fn(async () => reply(503, 'text/html; charset=utf-8')))
-    await expect(workspaceFetch('/_serverFn/x')).rejects.toThrow(UNREACHABLE)
+    await expect(workspaceFetch('/_serverFn/x', POST)).rejects.toThrow(UNREACHABLE)
+  })
+
+  it('waits for a restarting workspace before a read gives up, and sends a change only once', async () => {
+    const fetch = vi.fn(async () => (fetch.mock.calls.length < 3 ? reply(502, 'text/plain') : reply(200, 'application/json')))
+    vi.stubGlobal('fetch', fetch)
+    const wait = vi.fn(async (_ms: number) => {})
+    expect((await workspaceFetch('/_serverFn/x', { method: 'GET' }, wait)).status).toBe(200)
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(wait.mock.calls.map(([ms]) => ms)).toEqual([1000, 2000])
+
+    fetch.mockClear()
+    vi.stubGlobal('fetch', vi.fn(async () => reply(502, 'text/plain')))
+    await expect(workspaceFetch('/_serverFn/x', POST, wait)).rejects.toThrow(UNREACHABLE)
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops waiting on a read after 30 seconds', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))))
+    let now = 0
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const wait = vi.fn(async (ms: number) => void (now += ms))
+    await expect(workspaceFetch('/_serverFn/x', undefined, wait)).rejects.toThrow(UNREACHABLE)
+    expect(now).toBeLessThanOrEqual(30_000)
+    expect(now).toBeGreaterThan(20_000)
+  })
+
+  it("says the app was updated when the server doesn't have the function a page calls", async () => {
+    vi.stubGlobal('window', new EventTarget())
+    const heard = vi.fn()
+    window.addEventListener('app-updated', heard)
+    const unknown = () => new Response('{"status":500,"unhandled":true,"message":"HTTPError"}', { status: 500, headers: { 'content-type': 'application/json' } })
+    vi.stubGlobal('fetch', vi.fn(async () => unknown()))
+    await expect(workspaceFetch('/_serverFn/x', POST)).rejects.toThrow(APP_UPDATED)
+    expect(heard).toHaveBeenCalledTimes(1)
+    // A function's own error is serialized, and stays the function's.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"t":25}', { status: 500, headers: { 'content-type': 'application/json', 'x-tss-serialized': 'true' } })))
+    expect((await workspaceFetch('/_serverFn/x', POST)).status).toBe(500)
   })
 
   it('lets a cancelled request stay cancelled', async () => {
