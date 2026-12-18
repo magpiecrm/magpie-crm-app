@@ -33,8 +33,8 @@ export function InsertValue({ values, onPick, label = 'Insert a value' }: { valu
   if (!values.length) return null
   return (
     <div className="-mt-1 flex justify-end">
-      <Select aria-label={label} value="" onChange={(e) => e.target.value && onPick(e.target.value)} className={`${INPUT_CLASS} !min-h-[32px] !w-auto !border-dashed !py-1 text-[13px] text-foreground/75`}>
-        <option value="">{`{ } Insert a value…`}</option>
+      <Select aria-label={label} value="" onChange={(e) => e.target.value && onPick(e.target.value)} className={`${INPUT_CLASS} !min-h-[32px] !w-[12rem] !py-1 text-[13px] font-medium text-foreground/80`}>
+        <option value="">{`{ }  Insert a value`}</option>
         {grouped(values).map(([group, items]) => (
           <optgroup key={group} label={group}>
             {items.map((v) => (

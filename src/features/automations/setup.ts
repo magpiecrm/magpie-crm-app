@@ -4,39 +4,43 @@
 
 import { isLogic, type FlowStep } from './types'
 
-/** What's missing from a step, in a few words, or null when nothing plain is. */
-export function stepGap(step: FlowStep): string | null {
+/** Everything plain that's missing from a step. */
+export function stepGaps(step: FlowStep): string[] {
   if (isLogic(step)) {
-    if (step.kind === 'branch') return step.conditions.length ? null : 'Needs a condition'
-    if (step.kind === 'switch') return step.cases.some((c) => !c.value.trim()) ? 'Needs a value for each path' : null
-    if (step.kind === 'for_each') return step.source.kind === 'list' && !step.source.listId ? 'Choose who to go through' : null
-    return null
+    if (step.kind === 'branch') return step.conditions.length ? [] : ['Needs a condition']
+    if (step.kind === 'switch') return step.cases.some((c) => !c.value.trim()) ? ['Needs a value for each path'] : []
+    if (step.kind === 'for_each') return step.source.kind === 'list' && !step.source.listId ? ['Choose who to go through'] : []
+    return []
   }
   switch (step.kind) {
     case 'add_to_list':
     case 'remove_from_list':
-      return step.listId ? null : 'Choose a list'
+      return step.listId ? [] : ['Choose a list']
     case 'enroll_sequence':
-      return step.sequenceId ? null : 'Choose a sequence'
+      return step.sequenceId ? [] : ['Choose a sequence']
     case 'send_email':
-      if (step.senderId === null) return 'Choose who it’s from'
-      if (!step.subject.trim()) return 'Needs a subject'
-      return step.templateId || step.body.trim() ? null : 'Needs a message'
+      return [...(step.subject.trim() ? [] : ['Needs a subject']), ...(step.templateId || step.body.trim() ? [] : ['Needs a message'])]
     case 'create_task':
-      return step.body.trim() ? null : 'Needs the task'
+      return step.body.trim() ? [] : ['Needs the task']
     case 'create_deal':
-      return step.pipelineId ? null : 'Choose a pipeline'
+      return step.pipelineId ? [] : ['Choose a pipeline']
     case 'move_deal':
-      return step.pipelineId && step.stageId ? null : 'Choose a stage'
+      return step.pipelineId && step.stageId ? [] : ['Choose a stage']
     case 'update_field':
-      return step.value.trim() ? null : 'Needs a value'
+      return step.value.trim() ? [] : ['Needs a value']
     case 'notify_team':
-      return step.message.trim() ? null : 'Needs a message'
+      return step.message.trim() ? [] : ['Needs a message']
     case 'webhook':
-      return step.url.trim() ? null : 'Needs a web address'
+      return step.url.trim() ? [] : ['Needs a web address']
     case 'find_prospects':
-      return step.listId ? null : 'Choose a list to save them to'
+      return step.listId ? [] : ['Choose a list to save them to']
     default:
-      return null
+      return []
   }
+}
+
+/** What's missing, in a few words for a card, or null when nothing is. */
+export function stepGap(step: FlowStep): string | null {
+  const g = stepGaps(step)
+  return g.length === 0 ? null : g.length === 1 ? g[0] : `${g.length} things to fill in`
 }

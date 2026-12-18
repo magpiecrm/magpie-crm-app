@@ -22,9 +22,9 @@ interface CanvasProps {
 }
 
 /** A card's width: 20rem, or what a phone has. */
-const CARD = 'w-[min(20rem,calc(100vw-5rem))]'
+const CARD = 'w-[min(17.5rem,calc(100vw-5rem))]'
 /** One lane of a branch: a card and its gutters. */
-const LANE = 'sm:w-[21.5rem]'
+const LANE = 'sm:w-[19.5rem]'
 const LINE = 'bg-muted-foreground/55'
 const EDGE = 'border-muted-foreground/55'
 const CARD_BASE =
@@ -77,7 +77,7 @@ export function FlowCanvas(props: CanvasProps) {
     <div className="relative">
       <div
         ref={scroller}
-        className={`overflow-x-auto py-4 text-muted-foreground max-sm:-mx-1 sm:rounded-xl sm:border sm:border-border sm:bg-muted/50 sm:min-h-[28rem] sm:px-3 sm:pb-14 sm:pt-6 dark:sm:bg-black/45 ${DOTS}`}
+        className={`overflow-x-auto py-4 text-muted-foreground max-sm:-mx-1 sm:rounded-xl sm:border sm:border-border sm:bg-muted/50 sm:min-h-[max(28rem,calc(100dvh-17rem))] sm:px-3 sm:pb-14 sm:pt-6 dark:sm:bg-black/45 ${DOTS}`}
       >
         <div style={zoom === 1 ? undefined : { zoom }} className="mx-auto flex w-max min-w-full flex-col items-center text-foreground">
           <div data-step="trigger" className={`${CARD} ${CARD_BASE} ${cardTone(selected)}`}>
@@ -94,7 +94,7 @@ export function FlowCanvas(props: CanvasProps) {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center justify-between gap-2">
                   <span className="block text-[15px] font-semibold leading-5 text-foreground">When</span>
-                  <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">Trigger</span>
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground/80">Trigger</span>
                 </span>
                 <span className="block truncate text-[13px] text-foreground/70">{props.triggerText}</span>
                 {props.triggerNote && <span className="block text-[13px] text-foreground/70">{props.triggerNote}</span>}
@@ -159,10 +159,14 @@ function AddHere({ onClick, label }: { onClick: () => void; label: string }) {
       >
         <Plus className="h-4 w-4" />
       </button>
-      <Line />
+      <Line short />
+      <Arrowhead />
     </div>
   )
 }
+
+/** Which way the flow goes: a small head on the line into each step. */
+const Arrowhead = () => <span className="-mt-px block h-0 w-0 border-x-[5px] border-t-[7px] border-x-transparent border-t-muted-foreground/70" aria-hidden />
 
 /** A list with nothing in it yet: the first step's place. The flow's own is a roomy invitation, a path's a small chip. */
 function EmptyLane({ onClick, root = false }: { onClick: () => void; root?: boolean }) {
@@ -175,7 +179,7 @@ function EmptyLane({ onClick, root = false }: { onClick: () => void; root?: bool
         aria-label="Add a step"
         className="touch-target flex h-9 items-center gap-1.5 rounded-full border border-dashed border-muted-foreground/50 bg-card px-4 text-[13px] font-medium text-foreground/75 transition-colors hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
-        <Plus className="h-3.5 w-3.5" aria-hidden /> {root ? 'Add the first step' : 'Add a step'}
+        <Plus className="h-3.5 w-3.5" aria-hidden /> {root ? 'Add the first step' : 'Nothing happens · Add a step'}
       </button>
       <Line short />
     </div>
@@ -197,14 +201,19 @@ function StepList({ steps, listKey, n, ...props }: CanvasProps & { steps: FlowSt
   )
 }
 
-/** A lane's name, the same in every lane: Yes and No add an icon and a colour to the words. */
+/** A lane's name, the same weight in every lane: Yes and No add an icon and a tint to the words. */
 function LanePill({ step, label, index }: { step: FlowStep; label: string; index: number }) {
   const yes = step.kind === 'branch' && index === 0
   const no = step.kind === 'branch' && index === 1
+  const tone = yes
+    ? 'border-emerald-600/50 bg-emerald-500/15 text-emerald-900 dark:border-emerald-400/50 dark:bg-emerald-400/15 dark:text-emerald-200'
+    : no
+      ? 'border-rose-600/50 bg-rose-500/12 text-rose-900 dark:border-rose-400/50 dark:bg-rose-400/15 dark:text-rose-200'
+      : 'border-muted-foreground/40 bg-card text-foreground'
   return (
-    <span className="inline-flex max-w-[16rem] items-center gap-1.5 truncate rounded-full border border-muted-foreground/40 bg-card px-3 py-1 text-[13px] font-semibold text-foreground shadow-sm">
-      {yes && <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />}
-      {no && <X className="h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden />}
+    <span className={`inline-flex max-w-[16rem] items-center gap-1.5 truncate rounded-full border px-3.5 py-1 text-sm font-semibold shadow-sm ${tone}`}>
+      {yes && <Check className="h-4 w-4 shrink-0" aria-hidden />}
+      {no && <X className="h-4 w-4 shrink-0" aria-hidden />}
       <span className="truncate">{label}</span>
     </span>
   )
@@ -288,7 +297,7 @@ function StepNode({ step, n, ...props }: CanvasProps & { step: FlowStep; n: Map<
         })}
       </div>
       <Line />
-      <span className="mb-1 text-[13px] text-foreground/70">
+      <span className="mb-1 rounded-full border border-border bg-card px-3 py-0.5 text-[13px] text-foreground/80">
         {step.kind === 'parallel' ? 'Carries on once every path is done' : step.kind === 'for_each' ? 'Carries on once everyone is done' : step.kind === 'branch' ? 'Both paths continue' : 'Every path continues'}
       </span>
     </div>

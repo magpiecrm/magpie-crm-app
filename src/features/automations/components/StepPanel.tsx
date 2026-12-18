@@ -1,6 +1,6 @@
 import { Plus, X } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
-import { Field, FieldGrid, INPUT_CLASS } from '../../../components/ui/Field'
+import { Field, INPUT_CLASS } from '../../../components/ui/Field'
 import { Select } from '../../../components/ui/Select'
 import type { AutomationOptions } from '../describe'
 import { availableAt, numbering, valueOptions } from '../flow'
@@ -30,14 +30,12 @@ function StepFields({ step, flow, options, onChange, values }: { step: FlowStep;
     case 'branch':
       return (
         <div className="space-y-4">
-          <FieldGrid>
-            <Field label="Take the Yes path when">
-              <Select value={step.match} onChange={(e) => onChange({ ...step, match: e.target.value as 'all' | 'any' })} className={INPUT_CLASS}>
-                <option value="all">All conditions are true</option>
-                <option value="any">Any condition is true</option>
-              </Select>
-            </Field>
-          </FieldGrid>
+          <Field label="Take the Yes path when">
+            <Select value={step.match} onChange={(e) => onChange({ ...step, match: e.target.value as 'all' | 'any' })} className={INPUT_CLASS}>
+              <option value="all">All conditions are true</option>
+              <option value="any">Any condition is true</option>
+            </Select>
+          </Field>
           <ConditionsEditor conditions={step.conditions} onChange={(conditions) => onChange({ ...step, conditions })} options={options} values={values} emptyText="Add a condition." />
           <p className="text-[13px] text-muted-foreground">Both paths meet again below, so the steps after this run either way.</p>
         </div>

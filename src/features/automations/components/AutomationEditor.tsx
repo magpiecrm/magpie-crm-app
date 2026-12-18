@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { AlertTriangle, X, Zap, type LucideIcon } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
-import { Field, INPUT_CLASS } from '../../../components/ui/Field'
+import { INPUT_CLASS } from '../../../components/ui/Field'
 import { Notice } from '../../../components/ui/Notice'
 import { Sheet } from '../../../components/ui/Sheet'
 import { Switch } from '../../../components/ui/Switch'
@@ -28,21 +28,6 @@ function PanelTitle({ tile, icon: Icon, text }: { tile: string; icon: LucideIcon
       </span>
       <h2 className="truncate text-lg font-semibold leading-6 tracking-[-0.015em] text-foreground">{text}</h2>
     </span>
-  )
-}
-
-function Section({ title, description, children, bare = false, aside }: { title?: string; description?: string; children: ReactNode; bare?: boolean; aside?: ReactNode }) {
-  return (
-    <section className={bare ? '' : 'rounded-xl border border-border bg-card p-4 sm:p-5'}>
-      {title && (
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-          {aside}
-        </div>
-      )}
-      {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
-      <div className={title ? 'mt-4' : ''}>{children}</div>
-    </section>
   )
 }
 
@@ -187,27 +172,48 @@ export function AutomationEditor({
         else onSubmit(draft)
       }}
     >
-      <div className={panel && wide ? 'grid grid-cols-[minmax(0,1fr)_27rem] items-start gap-5' : ''}>
+      <div className={panel && wide ? 'grid grid-cols-[minmax(0,1fr)_26rem] items-start gap-5' : ''}>
         <div className="min-w-0 space-y-5">
-          <Section>
-            <Field label="Name" hint="Only your team sees this.">
-              <input id="automation-name" required value={draft.name} onChange={(e) => set({ name: e.target.value })} maxLength={120} className={INPUT_CLASS} placeholder="e.g. Replies become deals" />
-            </Field>
-          </Section>
-
-          <Section
-            bare
-            title="Flow"
-            description={flow.length ? undefined : 'Click a step to edit it. + adds a step there.'}
-            aside={
-              needSetup > 0 ? (
-                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-amber-800 dark:text-amber-300">
+          <div className="flex flex-col gap-3 border-b border-border pb-3 sm:sticky sm:top-16 sm:z-20 sm:-mx-1 sm:flex-row sm:flex-wrap sm:items-center sm:bg-background sm:px-1 sm:pt-1">
+            <div className="min-w-0 sm:min-w-[16rem] sm:max-w-md sm:flex-1">
+              <label htmlFor="automation-name" className="sr-only">
+                Name
+              </label>
+              <input id="automation-name" required value={draft.name} onChange={(e) => set({ name: e.target.value })} maxLength={120} className={`${INPUT_CLASS} !text-base font-semibold`} placeholder="Name this automation, e.g. Replies become deals" />
+            </div>
+            <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
+              {needSetup > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const first = allSteps(flow).find((x) => stepGap(x))
+                    if (first) setSelected(first.id)
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md px-1 text-[13px] font-medium text-amber-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 dark:text-amber-300"
+                >
                   <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
                   {needSetup} {needSetup === 1 ? 'step needs' : 'steps need'} setup
+                </button>
+              )}
+              {dirty && !(problem ?? error) && (
+                <span className="inline-flex items-center gap-2 text-[13px] text-foreground/70">
+                  <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden />
+                  Unsaved changes
                 </span>
-              ) : undefined
-            }
-          >
+              )}
+              {(problem ?? error) && <p className="text-[13px] text-destructive">{problem ?? error}</p>}
+              {onCancel && (
+                <Button type="button" variant="secondary" onClick={onCancel}>
+                  Cancel
+                </Button>
+              )}
+              <Button type="submit" isLoading={saving}>
+                {submitLabel}
+              </Button>
+            </div>
+          </div>
+
+          <section aria-label="Flow">
             <FlowCanvas
               flow={flow}
               options={options}
@@ -233,25 +239,7 @@ export function AutomationEditor({
                   : 'This schedule runs for nobody, so the steps that need a person are skipped. Choose a list for it, or put them inside a For each.'}
               </Notice>
             )}
-          </Section>
-
-          <div className="sticky bottom-0 z-10 flex flex-col gap-3 border-t border-border bg-background py-3 sm:flex-row sm:items-center">
-            <Button type="submit" isLoading={saving}>
-              {submitLabel}
-            </Button>
-            {onCancel && (
-              <Button type="button" variant="secondary" onClick={onCancel}>
-                Cancel
-              </Button>
-            )}
-            {dirty && !(problem ?? error) && (
-              <span className="inline-flex items-center gap-2 text-[13px] text-foreground/70">
-                <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden />
-                Unsaved changes
-              </span>
-            )}
-            {(problem ?? error) && <p className="text-[13px] text-destructive">{problem ?? error}</p>}
-          </div>
+          </section>
         </div>
 
         {panel && wide && (
@@ -261,7 +249,7 @@ export function AutomationEditor({
             aria-label={panel.label}
             tabIndex={-1}
             onKeyDown={(e) => e.key === 'Escape' && close()}
-            className="sticky top-20 flex max-h-[calc(100dvh-6.5rem)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm outline-none"
+            className="sticky top-36 flex max-h-[calc(100dvh-10rem)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm outline-none"
           >
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3.5">
               <div className="min-w-0 flex-1">{panel.title}</div>

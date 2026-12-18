@@ -92,12 +92,20 @@ export function ActionFields({ action: a, options, onChange, values }: { action:
               </Select>
             </Field>
           </div>
-          <Field label="Subject">
+          <Field label="Subject" hint={a.subject.trim() ? undefined : <span className="font-medium text-amber-800 dark:text-amber-300">Needs a subject</span>}>
             <input value={a.subject} onChange={(e) => onChange({ ...a, subject: e.target.value })} className={INPUT_CLASS} maxLength={300} />
             <InsertValue values={values} onPick={(k) => onChange({ ...a, subject: add(a.subject, k) })} />
           </Field>
           {!a.templateId && (
-            <Field label="Message" hint={MERGE_HINT}>
+            <Field
+              label="Message"
+              hint={
+                <>
+                  {!a.body.trim() && <span className="mb-1 block font-medium text-amber-800 dark:text-amber-300">Needs a message</span>}
+                  {MERGE_HINT}
+                </>
+              }
+            >
               <textarea value={a.body} onChange={(e) => onChange({ ...a, body: e.target.value })} rows={6} className={`${INPUT_CLASS} resize-y`} maxLength={20_000} />
               <InsertValue values={values} onPick={(k) => onChange({ ...a, body: add(a.body, k) })} />
             </Field>
