@@ -42,5 +42,5 @@ export function stepGaps(step: FlowStep): string[] {
 /** What's missing, in a few words for a card, or null when nothing is. */
 export function stepGap(step: FlowStep): string | null {
   const g = stepGaps(step)
-  return g.length === 0 ? null : g.length === 1 ? g[0] : `${g.length} things to fill in`
+  return g.length === 0 ? null : g.length === 1 ? g[0] : `Needs setup · ${g.length} fields`
 }

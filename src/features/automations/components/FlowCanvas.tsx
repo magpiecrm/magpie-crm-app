@@ -19,6 +19,8 @@ interface CanvasProps {
   onMove: (id: string, by: -1 | 1) => void
   onRemove: (id: string) => void
   canMove: (id: string) => { up: boolean; down: boolean }
+  /** Shown over the canvas's top left: what's unsaved, what needs setup. */
+  status?: React.ReactNode
 }
 
 /** A card's width: 20rem, or what a phone has. */
@@ -28,7 +30,7 @@ const LANE = 'sm:w-[19.5rem]'
 const LINE = 'bg-muted-foreground/55'
 const EDGE = 'border-muted-foreground/55'
 const CARD_BASE =
-  'rounded-xl border bg-card text-left shadow-sm transition-colors focus-within:ring-2 focus-within:ring-ring/50 hover:border-accent'
+  'rounded-xl border bg-card dark:bg-[#1b1e22] text-left shadow-sm transition-colors focus-within:ring-2 focus-within:ring-ring/50 hover:border-accent'
 const cardTone = (on: boolean) => (on ? 'border-accent bg-accent/[0.06] ring-2 ring-accent/40' : 'border-border dark:border-white/25')
 
 const Line = ({ short = false }: { short?: boolean }) => <div className={`mx-auto w-0.5 rounded-full ${LINE} ${short ? 'h-2' : 'h-3.5'}`} aria-hidden />
@@ -75,9 +77,10 @@ export function FlowCanvas(props: CanvasProps) {
 
   return (
     <div className="relative">
+      {props.status && <div className="pointer-events-none absolute left-3 top-3 z-10 hidden flex-wrap items-center gap-2 sm:flex [&>*]:pointer-events-auto">{props.status}</div>}
       <div
         ref={scroller}
-        className={`overflow-x-auto py-4 text-muted-foreground max-sm:-mx-1 sm:rounded-xl sm:border sm:border-border sm:bg-muted/50 sm:min-h-[max(28rem,calc(100dvh-17rem))] sm:px-3 sm:pb-14 sm:pt-6 dark:sm:bg-black/45 ${DOTS}`}
+        className={`overflow-x-auto py-4 text-muted-foreground max-sm:-mx-1 sm:rounded-xl sm:border sm:border-border sm:bg-muted/50 sm:min-h-[max(28rem,calc(100dvh-17rem))] sm:px-3 sm:pb-14 ${props.status ? 'sm:pt-16' : 'sm:pt-6'} dark:sm:bg-black/60 ${DOTS}`}
       >
         <div style={zoom === 1 ? undefined : { zoom }} className="mx-auto flex w-max min-w-full flex-col items-center text-foreground">
           <div data-step="trigger" className={`${CARD} ${CARD_BASE} ${cardTone(selected)}`}>
@@ -146,7 +149,7 @@ function ZoomButton({ label, onClick, disabled, children }: { label: string; onC
   )
 }
 
-function AddHere({ onClick, label }: { onClick: () => void; label: string }) {
+function AddHere({ onClick, label, arrow = true }: { onClick: () => void; label: string; arrow?: boolean }) {
   return (
     <div className="flex flex-col items-center">
       <Line />
@@ -155,12 +158,12 @@ function AddHere({ onClick, label }: { onClick: () => void; label: string }) {
         onClick={onClick}
         aria-label={label}
         title={label}
-        className="touch-target flex h-7 w-7 items-center justify-center rounded-full border border-muted-foreground/45 bg-card text-foreground/70 shadow-sm transition-colors hover:border-accent hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="touch-target flex h-8 w-8 items-center justify-center rounded-full border border-muted-foreground/45 bg-card text-foreground/70 shadow-sm transition-colors hover:border-accent hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <Plus className="h-4 w-4" />
       </button>
       <Line short />
-      <Arrowhead />
+      {arrow && <Arrowhead />}
     </div>
   )
 }
@@ -194,7 +197,7 @@ function StepList({ steps, listKey, n, ...props }: CanvasProps & { steps: FlowSt
       {steps.map((step, i) => (
         <div key={step.id} className="flex flex-col items-center">
           <StepNode step={step} n={n} {...props} />
-          <AddHere onClick={() => props.onAdd(listKey, i + 1)} label="Add a step here" />
+          <AddHere onClick={() => props.onAdd(listKey, i + 1)} label="Add a step here" arrow={listKey === ROOT || i < steps.length - 1} />
         </div>
       ))}
     </div>

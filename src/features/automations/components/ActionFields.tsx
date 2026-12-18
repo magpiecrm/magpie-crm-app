@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import { AlertTriangle } from 'lucide-react'
 import { Field, FieldGrid, INPUT_CLASS } from '../../../components/ui/Field'
 import { Notice } from '../../../components/ui/Notice'
 import { Select } from '../../../components/ui/Select'
@@ -19,6 +21,16 @@ const DUE_CHOICES: Array<[string, number | null]> = [
 ]
 
 /** A step's own fields. `values`: what its texts can use (fields, the trigger, earlier steps). */
+/** What a field still needs, right under it. */
+function NeedsText({ children }: { children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5 text-[13px] font-medium text-amber-800 dark:text-amber-300">
+      <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      {children}
+    </span>
+  )
+}
+
 export function ActionFields({ action: a, options, onChange, values }: { action: AutomationAction; options?: AutomationOptions; onChange: (a: AutomationAction) => void; values: ValueOption[] }) {
   const add = (text: string, key: string) => `${text}${text && !/\s$/.test(text) ? ' ' : ''}${tokenFor(key)}`
   switch (a.kind) {
@@ -81,7 +93,7 @@ export function ActionFields({ action: a, options, onChange, values }: { action:
                 ))}
               </Select>
             </Field>
-            <Field label="Email source">
+            <Field label="Content">
               <Select value={a.templateId ?? ''} onChange={(e) => onChange({ ...a, templateId: e.target.value || null })} className={INPUT_CLASS}>
                 <option value="">Write it here</option>
                 {options?.templates.map((t) => (
@@ -92,26 +104,20 @@ export function ActionFields({ action: a, options, onChange, values }: { action:
               </Select>
             </Field>
           </div>
-          <Field label="Subject" hint={a.subject.trim() ? undefined : <span className="font-medium text-amber-800 dark:text-amber-300">Needs a subject</span>}>
-            <input value={a.subject} onChange={(e) => onChange({ ...a, subject: e.target.value })} className={INPUT_CLASS} maxLength={300} />
+          <Field label="Subject">
+            <input value={a.subject} onChange={(e) => onChange({ ...a, subject: e.target.value })} className={`${INPUT_CLASS} ${a.subject.trim() ? '' : '!border-amber-500'}`} maxLength={300} />
+            {!a.subject.trim() && <NeedsText>Needs a subject</NeedsText>}
             <InsertValue values={values} onPick={(k) => onChange({ ...a, subject: add(a.subject, k) })} />
           </Field>
           {!a.templateId && (
-            <Field
-              label="Message"
-              hint={
-                <>
-                  {!a.body.trim() && <span className="mb-1 block font-medium text-amber-800 dark:text-amber-300">Needs a message</span>}
-                  {MERGE_HINT}
-                </>
-              }
-            >
-              <textarea value={a.body} onChange={(e) => onChange({ ...a, body: e.target.value })} rows={6} className={`${INPUT_CLASS} resize-y`} maxLength={20_000} />
+            <Field label="Message" hint={MERGE_HINT}>
+              <textarea value={a.body} onChange={(e) => onChange({ ...a, body: e.target.value })} rows={6} className={`${INPUT_CLASS} resize-y ${a.body.trim() ? '' : '!border-amber-500'}`} maxLength={20_000} />
+              {!a.body.trim() && <NeedsText>Needs a message</NeedsText>}
               <InsertValue values={values} onPick={(k) => onChange({ ...a, body: add(a.body, k) })} />
             </Field>
           )}
           <Notice level="info">
-            Under daily sending limits, people found by prospect search aren't emailed from here: use a sequence. Everyone else gets an unsubscribe link, and no one unsubscribed, bounced or opted out is emailed.
+            <strong className="font-semibold">People found by prospect search aren't emailed from here under daily sending limits: use a sequence.</strong> Everyone else gets an unsubscribe link, and no one unsubscribed, bounced or opted out is emailed.
           </Notice>
         </div>
       )

@@ -9,7 +9,7 @@ import { confirmDialog } from '../../../components/ui/confirm'
 import { useIsWide } from '../../../hooks/useMediaQuery'
 import type { AutomationInputData } from '../../../server/functions/automations'
 import { describeTrigger, type AutomationOptions } from '../describe'
-import { allSteps, childLists, findStep, flowProblem, locate, mapLists, numbering, personalStepsOutsideLoops, replaceStep } from '../flow'
+import { allSteps, childLists, findStep, flowProblem, locate, mapLists, numbering, personalStepsOutsideLoops, replaceStep, ROOT } from '../flow'
 import { defaultStep, isLogic, NEEDS_CONTACT, STEP_LABELS, type FlowStep, type StepKind } from '../types'
 import { ConditionsEditor } from './ConditionsEditor'
 import { FlowCanvas } from './FlowCanvas'
@@ -75,6 +75,16 @@ export function AutomationEditor({
   const wide = useIsWide()
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
   const needSetup = allSteps(flow).filter((x) => stepGap(x)).length
+
+  /** Where a new step will go, in words: after which step, or at the start of which path. */
+  const whereAdding = (at: { list: string; index: number }) => {
+    const lanes = allSteps(flow).flatMap((x) => (isLogic(x) ? childLists(x) : []))
+    const steps = at.list === ROOT ? flow : (lanes.find((l) => l.key === at.list)?.steps ?? [])
+    const prev = steps[at.index - 1]
+    if (prev) return `After step ${n.get(prev.id)}, ${STEP_LABELS[prev.kind]}`
+    if (at.list === ROOT) return 'First, right after the trigger'
+    return `First on the “${lanes.find((l) => l.key === at.list)?.label ?? ''}” path`
+  }
 
   const add = (kind: StepKind) => {
     if (!adding) return
@@ -179,28 +189,9 @@ export function AutomationEditor({
               <label htmlFor="automation-name" className="sr-only">
                 Name
               </label>
-              <input id="automation-name" required value={draft.name} onChange={(e) => set({ name: e.target.value })} maxLength={120} className={`${INPUT_CLASS} !text-base font-semibold`} placeholder="Name this automation, e.g. Replies become deals" />
+              <input id="automation-name" required value={draft.name} onChange={(e) => set({ name: e.target.value })} maxLength={120} className={`${INPUT_CLASS} !text-base font-semibold placeholder:font-normal`} placeholder="Name this automation, e.g. Replies become deals" />
             </div>
             <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
-              {needSetup > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const first = allSteps(flow).find((x) => stepGap(x))
-                    if (first) setSelected(first.id)
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-md px-1 text-[13px] font-medium text-amber-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 dark:text-amber-300"
-                >
-                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
-                  {needSetup} {needSetup === 1 ? 'step needs' : 'steps need'} setup
-                </button>
-              )}
-              {dirty && !(problem ?? error) && (
-                <span className="inline-flex items-center gap-2 text-[13px] text-foreground/70">
-                  <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden />
-                  Unsaved changes
-                </span>
-              )}
               {(problem ?? error) && <p className="text-[13px] text-destructive">{problem ?? error}</p>}
               {onCancel && (
                 <Button type="button" variant="secondary" onClick={onCancel}>
@@ -231,6 +222,31 @@ export function AutomationEditor({
                 if (s) void remove(s)
               }}
               canMove={canMove}
+              status={
+                needSetup > 0 || (dirty && !(problem ?? error)) ? (
+                  <>
+                    {needSetup > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const first = allSteps(flow).find((x) => stepGap(x))
+                          if (first) setSelected(first.id)
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-amber-600/40 bg-card px-3 py-1 text-[13px] font-medium text-amber-900 shadow-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 dark:text-amber-200"
+                      >
+                        <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+                        {needSetup} {needSetup === 1 ? 'step needs' : 'steps need'} setup
+                      </button>
+                    )}
+                    {dirty && !(problem ?? error) && (
+                      <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-[13px] text-foreground/80 shadow-sm">
+                        <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden />
+                        Unsaved changes
+                      </span>
+                    )}
+                  </>
+                ) : undefined
+              }
             />
             {mayHaveNobody(draft) && personal.length > 0 && (
               <Notice level="warning" className="mt-4">
@@ -263,7 +279,7 @@ export function AutomationEditor({
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">{panel.body}</div>
-            <p className="shrink-0 border-t border-border bg-muted/40 px-5 py-3 text-[13px] text-foreground/70 dark:bg-white/[0.025]">Changes apply as you type. Save the automation to keep them.</p>
+            <p className="shrink-0 border-t border-border bg-muted/40 px-5 py-3 text-[13px] text-foreground/70 dark:bg-white/[0.025]">Press Save to keep your changes.</p>
           </aside>
         )}
       </div>
@@ -274,7 +290,7 @@ export function AutomationEditor({
         </Sheet>
       )}
 
-      {adding && <StepPicker onPick={add} onClose={() => setAdding(null)} />}
+      {adding && <StepPicker onPick={add} onClose={() => setAdding(null)} where={whereAdding(adding)} />}
     </form>
   )
 }

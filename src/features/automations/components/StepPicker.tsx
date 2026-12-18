@@ -11,13 +11,14 @@ const GROUPS: Array<{ title: string; kinds: StepKind[] }> = [
 ]
 
 /** "Add a step": every kind of step, flow first, each with what it does, and a search for the one you want. */
-export function StepPicker({ onPick, onClose }: { onPick: (kind: StepKind) => void; onClose: () => void }) {
+export function StepPicker({ onPick, onClose, where }: { onPick: (kind: StepKind) => void; onClose: () => void; where?: string }) {
   const [q, setQ] = useState('')
   const needle = q.trim().toLowerCase()
   const groups = GROUPS.map((g) => ({ ...g, kinds: g.kinds.filter((k) => !needle || `${STEP_LABELS[k]} ${STEP_HINTS[k]}`.toLowerCase().includes(needle)) })).filter((g) => g.kinds.length)
   return (
     <Dialog isOpen onClose={onClose} title="Add a step" className="sm:max-w-2xl">
       <DialogBody className="space-y-5">
+        {where && <p className="text-sm text-foreground/75">{where}</p>}
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <input
