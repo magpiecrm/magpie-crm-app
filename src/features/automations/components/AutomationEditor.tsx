@@ -144,6 +144,13 @@ export function AutomationEditor({
                 <p className="text-[13px] text-muted-foreground mb-3">Checked when each run starts. All of them must hold. For one path or another, use an If / else step.</p>
                 <ConditionsEditor conditions={draft.conditions} onChange={(conditions) => set({ conditions })} options={options} />
               </div>
+              <div className="flex items-start gap-3 border-t border-border pt-4">
+                <Switch id="automation-once" checked={draft.once_per_contact} onChange={(once_per_contact) => set({ once_per_contact })} label="Run once for each person" />
+                <label htmlFor="automation-once" className="text-sm text-foreground cursor-pointer">
+                  Only once for each person
+                  <span className="block text-[13px] text-muted-foreground">If you change the trigger, everyone can run it again.</span>
+                </label>
+              </div>
             </div>
           ),
         }
@@ -191,7 +198,7 @@ export function AutomationEditor({
           <Section
             bare
             title="Flow"
-            description="Click a step to edit it. + adds a step there."
+            description={flow.length ? undefined : 'Click a step to edit it. + adds a step there.'}
             aside={
               needSetup > 0 ? (
                 <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-amber-800 dark:text-amber-300">
@@ -228,16 +235,6 @@ export function AutomationEditor({
             )}
           </Section>
 
-          <Section>
-            <div className="flex items-start gap-3">
-              <Switch id="automation-once" checked={draft.once_per_contact} onChange={(once_per_contact) => set({ once_per_contact })} label="Run once for each person" />
-              <label htmlFor="automation-once" className="text-sm text-foreground cursor-pointer">
-                Only once for each person
-                <span className="block text-[13px] text-muted-foreground">If you change the trigger, everyone can run it again.</span>
-              </label>
-            </div>
-          </Section>
-
           <div className="sticky bottom-0 z-10 flex flex-col gap-3 border-t border-border bg-background py-3 sm:flex-row sm:items-center">
             <Button type="submit" isLoading={saving}>
               {submitLabel}
@@ -264,7 +261,7 @@ export function AutomationEditor({
             aria-label={panel.label}
             tabIndex={-1}
             onKeyDown={(e) => e.key === 'Escape' && close()}
-            className="sticky top-4 flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm outline-none"
+            className="sticky top-20 flex max-h-[calc(100dvh-6.5rem)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm outline-none"
           >
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3.5">
               <div className="min-w-0 flex-1">{panel.title}</div>
@@ -278,7 +275,7 @@ export function AutomationEditor({
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">{panel.body}</div>
-            <div className="shrink-0 border-t border-border bg-muted/40 px-5 py-3.5 dark:bg-white/[0.025]">{done}</div>
+            <p className="shrink-0 border-t border-border bg-muted/40 px-5 py-3 text-[13px] text-foreground/70 dark:bg-white/[0.025]">Changes apply as you type. Save the automation to keep them.</p>
           </aside>
         )}
       </div>

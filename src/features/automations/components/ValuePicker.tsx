@@ -32,9 +32,9 @@ export function ValueSelect({ value, onChange, values, id, label }: { value: str
 export function InsertValue({ values, onPick, label = 'Insert a value' }: { values: ValueOption[]; onPick: (key: string) => void; label?: string }) {
   if (!values.length) return null
   return (
-    <div className="max-w-[16rem]">
-      <Select aria-label={label} value="" onChange={(e) => e.target.value && onPick(e.target.value)} className={`${INPUT_CLASS} !min-h-[32px] !py-1 text-[13px]`}>
-        <option value="">Insert a value…</option>
+    <div className="-mt-1 flex justify-end">
+      <Select aria-label={label} value="" onChange={(e) => e.target.value && onPick(e.target.value)} className={`${INPUT_CLASS} !min-h-[32px] !w-auto !border-dashed !py-1 text-[13px] text-foreground/75`}>
+        <option value="">{`{ } Insert a value…`}</option>
         {grouped(values).map(([group, items]) => (
           <optgroup key={group} label={group}>
             {items.map((v) => (

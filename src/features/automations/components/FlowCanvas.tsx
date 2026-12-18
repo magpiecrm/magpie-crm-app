@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, ArrowDown, ArrowUp, Check, Minus, Plus, Trash2, X, Zap } from 'lucide-react'
 import { ActionMenu } from '../../../components/ui/ActionMenu'
 import { childLists, numbering, ROOT } from '../flow'
@@ -29,7 +29,7 @@ const LINE = 'bg-muted-foreground/55'
 const EDGE = 'border-muted-foreground/55'
 const CARD_BASE =
   'rounded-xl border bg-card text-left shadow-sm transition-colors focus-within:ring-2 focus-within:ring-ring/50 hover:border-accent'
-const cardTone = (on: boolean) => (on ? 'border-accent bg-accent/[0.06] ring-2 ring-accent/40' : 'border-border dark:border-white/15')
+const cardTone = (on: boolean) => (on ? 'border-accent bg-accent/[0.06] ring-2 ring-accent/40' : 'border-border dark:border-white/25')
 
 const Line = ({ short = false }: { short?: boolean }) => <div className={`mx-auto w-0.5 rounded-full ${LINE} ${short ? 'h-2' : 'h-3.5'}`} aria-hidden />
 
@@ -42,11 +42,24 @@ export function FlowCanvas(props: CanvasProps) {
   const [zoom, setZoom] = useState(1)
   const scroller = useRef<HTMLDivElement>(null)
 
-  // Bring what's being edited into view, so a panel beside the flow doesn't hide it.
+  const autoFitted = useRef(false)
+
+  // A panel opening beside the flow narrows it: shrink it to fit rather than hide a branch, and
+  // put it back when the panel closes. Bring what's being edited into view either way.
   useEffect(() => {
-    if (!props.selected) return
+    if (!props.selected) {
+      if (autoFitted.current) {
+        autoFitted.current = false
+        setZoom(1)
+      }
+      return
+    }
     const el = scroller.current?.querySelector<HTMLElement>(`[data-step="${props.selected}"]`)
-    el?.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: 'smooth' })
+    if (zoom === 1 && scroller.current && scroller.current.scrollWidth > scroller.current.clientWidth + 2) {
+      autoFitted.current = true
+      fit()
+    } else el?.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: 'smooth' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.selected])
 
   const fit = () => {
@@ -64,7 +77,7 @@ export function FlowCanvas(props: CanvasProps) {
     <div className="relative">
       <div
         ref={scroller}
-        className={`overflow-x-auto py-4 text-muted-foreground max-sm:-mx-1 sm:rounded-xl sm:border sm:border-border sm:bg-muted/50 sm:px-3 sm:pb-14 sm:pt-6 dark:sm:bg-black/30 ${DOTS}`}
+        className={`overflow-x-auto py-4 text-muted-foreground max-sm:-mx-1 sm:rounded-xl sm:border sm:border-border sm:bg-muted/50 sm:min-h-[28rem] sm:px-3 sm:pb-14 sm:pt-6 dark:sm:bg-black/45 ${DOTS}`}
       >
         <div style={zoom === 1 ? undefined : { zoom }} className="mx-auto flex w-max min-w-full flex-col items-center text-foreground">
           <div data-step="trigger" className={`${CARD} ${CARD_BASE} ${cardTone(selected)}`}>
@@ -79,7 +92,10 @@ export function FlowCanvas(props: CanvasProps) {
                 <Zap className="h-[18px] w-[18px]" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold leading-5 text-foreground">When</span>
+                <span className="flex items-center justify-between gap-2">
+                  <span className="block text-[15px] font-semibold leading-5 text-foreground">When</span>
+                  <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">Trigger</span>
+                </span>
                 <span className="block truncate text-[13px] text-foreground/70">{props.triggerText}</span>
                 {props.triggerNote && <span className="block text-[13px] text-foreground/70">{props.triggerNote}</span>}
               </span>
@@ -153,25 +169,14 @@ function EmptyLane({ onClick, root = false }: { onClick: () => void; root?: bool
   return (
     <div className="flex flex-col items-center">
       <Line />
-      {root ? (
-        <button
-          type="button"
-          onClick={onClick}
-          aria-label="Add a step"
-          className={`${CARD} flex h-14 items-center justify-center gap-2 rounded-xl border border-dashed border-muted-foreground/50 bg-card/60 text-[13px] font-medium text-foreground/70 transition-colors hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50`}
-        >
-          <Plus className="h-4 w-4" aria-hidden /> Add the first step
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={onClick}
-          aria-label="Add a step"
-          className="touch-target flex h-8 items-center gap-1.5 rounded-full border border-dashed border-muted-foreground/50 bg-card px-3 text-[13px] font-medium text-foreground/70 transition-colors hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden /> Add a step
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label="Add a step"
+        className="touch-target flex h-9 items-center gap-1.5 rounded-full border border-dashed border-muted-foreground/50 bg-card px-4 text-[13px] font-medium text-foreground/75 transition-colors hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        <Plus className="h-3.5 w-3.5" aria-hidden /> {root ? 'Add the first step' : 'Add a step'}
+      </button>
       <Line short />
     </div>
   )
@@ -227,7 +232,7 @@ function StepNode({ step, n, ...props }: CanvasProps & { step: FlowStep; n: Map<
           <span className="block text-[15px] font-semibold leading-5 text-foreground">
             <span className="tabular-nums">{number}.</span> {STEP_LABELS[step.kind]}
           </span>
-          <span className="block text-[13px] text-foreground/70 line-clamp-2 sm:truncate">{describeStep(step, props.flow, props.options)}</span>
+          <span className="block text-sm leading-5 text-foreground/75 line-clamp-2">{describeStep(step, props.flow, props.options)}</span>
           {gap && (
             <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
               <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden />
@@ -236,8 +241,9 @@ function StepNode({ step, n, ...props }: CanvasProps & { step: FlowStep; n: Map<
           )}
         </span>
       </button>
-      <div className="absolute right-1.5 top-2">
+      <div className="absolute right-1 top-1.5">
         <ActionMenu
+          triggerClassName="touch-target relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 aria-expanded:bg-muted aria-expanded:text-foreground"
           label={`Actions for step ${number}`}
           items={[
             { label: 'Move up', icon: ArrowUp, disabled: !can.up, onSelect: () => props.onMove(step.id, -1) },
@@ -258,6 +264,7 @@ function StepNode({ step, n, ...props }: CanvasProps & { step: FlowStep; n: Map<
       <Line />
       <div className={`flex ${fork ? 'w-full flex-col items-center gap-3 sm:w-auto sm:flex-row sm:items-stretch sm:gap-0' : 'flex-col items-center rounded-xl border border-dashed border-border bg-card/40 p-3'}`}>
         {lists.map((l, i) => {
+          const orDivider = fork && i > 0 ? <span className="text-[13px] font-medium text-foreground/60 sm:hidden" aria-hidden>or</span> : null
           const first = i === 0
           const last = i === lists.length - 1
           // Each outer lane bends from the bar into its own line, the middle ones just cross it.
@@ -265,7 +272,9 @@ function StepNode({ step, n, ...props }: CanvasProps & { step: FlowStep; n: Map<
           const bottom = first ? `left-[calc(50%-1px)] right-0 rounded-bl-xl border-b-2 border-l-2` : last ? `left-0 right-[calc(50%-1px)] rounded-br-xl border-b-2 border-r-2` : 'left-0 right-0 border-b-2'
           const middle = !first && !last
           return (
-            <div key={l.key} className={`relative flex flex-col items-center ${fork ? `${LANE} max-sm:w-full max-sm:rounded-xl max-sm:border max-sm:border-dashed max-sm:border-border max-sm:bg-card/40 max-sm:p-3 sm:px-3` : ''}`}>
+            <Fragment key={l.key}>
+            {orDivider}
+            <div className={`relative flex flex-col items-center ${fork ? `${LANE} max-sm:w-full max-sm:rounded-xl max-sm:border max-sm:border-dashed max-sm:border-border max-sm:bg-card/40 max-sm:p-3 sm:px-3` : ''}`}>
               {fork && <span className={`absolute top-0 hidden h-4 sm:block ${EDGE} ${top}`} aria-hidden />}
               {fork && <span className={`hidden h-4 w-0.5 sm:block ${middle ? `rounded-full ${LINE}` : ''}`} aria-hidden />}
               <LanePill step={step} label={l.label} index={i} />
@@ -274,13 +283,14 @@ function StepNode({ step, n, ...props }: CanvasProps & { step: FlowStep; n: Map<
               {fork && <span className={`hidden h-4 w-0.5 sm:block ${middle ? `rounded-full ${LINE}` : ''}`} aria-hidden />}
               {fork && <span className={`absolute bottom-0 hidden h-4 sm:block ${EDGE} ${bottom}`} aria-hidden />}
             </div>
+            </Fragment>
           )
         })}
       </div>
       <Line />
-      {step.kind === 'parallel' || step.kind === 'for_each' ? (
-        <span className="mb-1 text-[13px] text-foreground/70">{step.kind === 'parallel' ? 'Carries on once every path is done' : 'Carries on once everyone is done'}</span>
-      ) : null}
+      <span className="mb-1 text-[13px] text-foreground/70">
+        {step.kind === 'parallel' ? 'Carries on once every path is done' : step.kind === 'for_each' ? 'Carries on once everyone is done' : step.kind === 'branch' ? 'Both paths continue' : 'Every path continues'}
+      </span>
     </div>
   )
 }
