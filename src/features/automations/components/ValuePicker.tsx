@@ -3,7 +3,7 @@ import { Select } from '../../../components/ui/Select'
 import type { ValueOption } from '../flow'
 
 /** Options grouped as the picker shows them: their details, the trigger, then each earlier step. */
-function grouped(values: ValueOption[]) {
+export function grouped(values: ValueOption[]) {
   const groups = new Map<string, ValueOption[]>()
   for (const v of values) groups.set(v.group, [...(groups.get(v.group) ?? []), v])
   return [...groups]

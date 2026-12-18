@@ -103,7 +103,7 @@ export function ActionFields({ action: a, options, onChange, values }: { action:
             </Field>
           )}
           <Notice level="info">
-            An unsubscribe link is added, and no one unsubscribed, bounced or opted out is emailed. Under daily sending limits, people found by prospect search aren't emailed from here: use a sequence.
+            Under daily sending limits, people found by prospect search aren't emailed from here: use a sequence. Everyone else gets an unsubscribe link, and no one unsubscribed, bounced or opted out is emailed.
           </Notice>
         </div>
       )

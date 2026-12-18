@@ -1,50 +1,28 @@
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { Field, FieldGrid, INPUT_CLASS } from '../../../components/ui/Field'
 import { Select } from '../../../components/ui/Select'
 import type { AutomationOptions } from '../describe'
-import { availableAt, childLists, numbering, valueOptions } from '../flow'
-import { isLogic, MAX_CASES, MAX_PATHS, newStepId, type FlowStep } from '../types'
+import { availableAt, numbering, valueOptions } from '../flow'
+import { MAX_CASES, MAX_PATHS, newStepId, type FlowStep } from '../types'
 import { ActionFields } from './ActionFields'
 import { ConditionsEditor } from './ConditionsEditor'
 import { ValueSelect } from './ValuePicker'
 
-/** The fields of the step chosen on the canvas, with moving and removing it. */
+/** The fields of the step chosen on the canvas. (Moving and deleting it are in the card's menu.) */
 export function StepPanel({
   step,
   flow,
   options,
   onChange,
-  onMove,
-  onRemove,
-  canMove,
 }: {
   step: FlowStep
   flow: FlowStep[]
   options?: AutomationOptions
   onChange: (s: FlowStep) => void
-  onMove: (by: -1 | 1) => void
-  onRemove: () => void
-  canMove: { up: boolean; down: boolean }
 }) {
   const values = valueOptions(flow, step.id, options?.fields ?? [])
-  const inner = isLogic(step) ? childLists(step).reduce((t, l) => t + l.steps.length, 0) : 0
-  return (
-    <div className="space-y-5">
-      <StepFields step={step} flow={flow} options={options} onChange={onChange} values={values} />
-      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-        <Button type="button" variant="secondary" size="sm" leftIcon={<ArrowUp className="w-4 h-4" />} disabled={!canMove.up} onClick={() => onMove(-1)}>
-          Move up
-        </Button>
-        <Button type="button" variant="secondary" size="sm" leftIcon={<ArrowDown className="w-4 h-4" />} disabled={!canMove.down} onClick={() => onMove(1)}>
-          Move down
-        </Button>
-        <Button type="button" variant="ghost" size="sm" leftIcon={<Trash2 className="w-4 h-4" />} onClick={onRemove} className="sm:ml-auto !text-destructive hover:!bg-destructive/10">
-          {inner ? `Delete with its ${inner} ${inner === 1 ? 'step' : 'steps'}` : 'Delete step'}
-        </Button>
-      </div>
-    </div>
-  )
+  return <StepFields step={step} flow={flow} options={options} onChange={onChange} values={values} />
 }
 
 function StepFields({ step, flow, options, onChange, values }: { step: FlowStep; flow: FlowStep[]; options?: AutomationOptions; onChange: (s: FlowStep) => void; values: ReturnType<typeof valueOptions> }) {

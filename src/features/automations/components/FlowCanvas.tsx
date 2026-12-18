@@ -1,6 +1,9 @@
-import { Check, ChevronRight, Plus, X, Zap } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AlertTriangle, ArrowDown, ArrowUp, Check, Minus, Plus, Trash2, X, Zap } from 'lucide-react'
+import { ActionMenu } from '../../../components/ui/ActionMenu'
 import { childLists, numbering, ROOT } from '../flow'
 import { describeStep, type AutomationOptions } from '../describe'
+import { stepGap } from '../setup'
 import { isLogic, STEP_LABELS, type FlowStep } from '../types'
 import { STEP_ICONS, STEP_TINTS } from './stepIcons'
 
@@ -13,48 +16,117 @@ interface CanvasProps {
   selected: string | null
   onSelect: (id: string) => void
   onAdd: (list: string, index: number) => void
+  onMove: (id: string, by: -1 | 1) => void
+  onRemove: (id: string) => void
+  canMove: (id: string) => { up: boolean; down: boolean }
 }
 
 /** A card's width: 20rem, or what a phone has. */
-const CARD = 'w-[min(22rem,calc(100vw-5rem))]'
+const CARD = 'w-[min(20rem,calc(100vw-5rem))]'
 /** One lane of a branch: a card and its gutters. */
-const LANE = 'sm:w-[25rem]'
+const LANE = 'sm:w-[21.5rem]'
 const LINE = 'bg-muted-foreground/55'
+const EDGE = 'border-muted-foreground/55'
+const CARD_BASE =
+  'rounded-xl border bg-card text-left shadow-sm transition-colors focus-within:ring-2 focus-within:ring-ring/50 hover:border-accent'
+const cardTone = (on: boolean) => (on ? 'border-accent bg-accent/[0.06] ring-2 ring-accent/40' : 'border-border dark:border-white/15')
 
 const Line = ({ short = false }: { short?: boolean }) => <div className={`mx-auto w-0.5 rounded-full ${LINE} ${short ? 'h-2' : 'h-3.5'}`} aria-hidden />
+
+const DOTS = 'sm:[background-image:radial-gradient(color-mix(in_srgb,currentColor_30%,transparent)_1px,transparent_1px)] sm:[background-size:18px_18px]'
 
 /** The flow top down: the trigger, then each step, with a "+" between to add one; branches side by side, meeting again below. */
 export function FlowCanvas(props: CanvasProps) {
   const n = numbering(props.flow)
   const selected = props.selected === 'trigger'
+  const [zoom, setZoom] = useState(1)
+  const scroller = useRef<HTMLDivElement>(null)
+
+  // Bring what's being edited into view, so a panel beside the flow doesn't hide it.
+  useEffect(() => {
+    if (!props.selected) return
+    const el = scroller.current?.querySelector<HTMLElement>(`[data-step="${props.selected}"]`)
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: 'smooth' })
+  }, [props.selected])
+
+  const fit = () => {
+    setZoom(1)
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const el = scroller.current
+        if (el && el.scrollWidth > el.clientWidth) setZoom(Math.max(0.5, Math.floor((el.clientWidth / el.scrollWidth) * 20) / 20))
+      }),
+    )
+  }
+  const step = (by: number) => setZoom((z) => Math.min(1.25, Math.max(0.5, Math.round((z + by) * 100) / 100)))
+
   return (
-    <div className="overflow-x-auto py-4 max-sm:-mx-1 sm:rounded-xl sm:border sm:border-border sm:bg-muted/40 sm:px-3 sm:py-6 dark:sm:bg-black/25">
-      <div className="mx-auto flex w-max min-w-full flex-col items-center">
+    <div className="relative">
+      <div
+        ref={scroller}
+        className={`overflow-x-auto py-4 text-muted-foreground max-sm:-mx-1 sm:rounded-xl sm:border sm:border-border sm:bg-muted/50 sm:px-3 sm:pb-14 sm:pt-6 dark:sm:bg-black/30 ${DOTS}`}
+      >
+        <div style={zoom === 1 ? undefined : { zoom }} className="mx-auto flex w-max min-w-full flex-col items-center text-foreground">
+          <div data-step="trigger" className={`${CARD} ${CARD_BASE} ${cardTone(selected)}`}>
+            <button
+              type="button"
+              onClick={() => props.onSelect('trigger')}
+              aria-label={`When: ${props.triggerText}`}
+              aria-pressed={selected}
+              className="flex w-full items-center gap-3 rounded-xl p-3 text-left focus-visible:outline-none"
+            >
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
+                <Zap className="h-[18px] w-[18px]" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold leading-5 text-foreground">When</span>
+                <span className="block truncate text-[13px] text-foreground/70">{props.triggerText}</span>
+                {props.triggerNote && <span className="block text-[13px] text-foreground/70">{props.triggerNote}</span>}
+              </span>
+            </button>
+          </div>
+          <StepList steps={props.flow} listKey={ROOT} n={n} {...props} />
+          <Line />
+          <span className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-[13px] font-medium text-foreground/70">
+            <span className="h-2 w-2 rounded-full bg-muted-foreground/50" aria-hidden />
+            End
+          </span>
+        </div>
+      </div>
+      <div role="group" aria-label="Zoom" className="absolute bottom-3 left-3 hidden items-center gap-0.5 rounded-lg border border-border bg-card p-0.5 text-foreground shadow-sm sm:flex">
+        <ZoomButton label="Zoom out" onClick={() => step(-0.1)} disabled={zoom <= 0.5}>
+          <Minus className="h-4 w-4" aria-hidden />
+        </ZoomButton>
+        <span className="w-11 text-center text-xs tabular-nums text-foreground/70" aria-live="polite">
+          {Math.round(zoom * 100)}%
+        </span>
+        <ZoomButton label="Zoom in" onClick={() => step(0.1)} disabled={zoom >= 1.25}>
+          <Plus className="h-4 w-4" aria-hidden />
+        </ZoomButton>
         <button
           type="button"
-          onClick={() => props.onSelect('trigger')}
-          aria-label={`When: ${props.triggerText}`}
-          aria-pressed={selected}
-          className={`${CARD} flex items-center gap-3 rounded-xl border bg-card p-3 text-left shadow-sm transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${selected ? 'border-accent bg-accent/[0.06] ring-2 ring-accent/30' : 'border-border dark:border-white/15'}`}
+          onClick={fit}
+          className="ml-0.5 h-8 rounded-md px-2 text-xs font-medium text-foreground/80 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
-            <Zap className="h-[18px] w-[18px]" aria-hidden />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-foreground">When</span>
-            <span className="block truncate text-[13px] text-muted-foreground">{props.triggerText}</span>
-            {props.triggerNote && <span className="block text-[13px] text-muted-foreground">{props.triggerNote}</span>}
-          </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          Fit
         </button>
-        <StepList steps={props.flow} listKey={ROOT} n={n} {...props} />
-        <Line />
-        <span className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
-          <span className="h-2 w-2 rounded-full bg-muted-foreground/50" aria-hidden />
-          End
-        </span>
       </div>
     </div>
+  )
+}
+
+function ZoomButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className="grid h-8 w-8 place-items-center rounded-md text-foreground/80 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-40"
+    >
+      {children}
+    </button>
   )
 }
 
@@ -67,7 +139,7 @@ function AddHere({ onClick, label }: { onClick: () => void; label: string }) {
         onClick={onClick}
         aria-label={label}
         title={label}
-        className="touch-target flex h-7 w-7 items-center justify-center rounded-full border border-muted-foreground/45 bg-card text-muted-foreground shadow-sm transition-colors hover:border-accent hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="touch-target flex h-7 w-7 items-center justify-center rounded-full border border-muted-foreground/45 bg-card text-foreground/70 shadow-sm transition-colors hover:border-accent hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <Plus className="h-4 w-4" />
       </button>
@@ -76,29 +148,40 @@ function AddHere({ onClick, label }: { onClick: () => void; label: string }) {
   )
 }
 
-/** A lane with nothing in it yet: a place to put the first step, not a stray "+". */
-function EmptyLane({ onClick, first = false }: { onClick: () => void; first?: boolean }) {
+/** A list with nothing in it yet: the first step's place. The flow's own is a roomy invitation, a path's a small chip. */
+function EmptyLane({ onClick, root = false }: { onClick: () => void; root?: boolean }) {
   return (
     <div className="flex flex-col items-center">
       <Line />
-      <button
-        type="button"
-        onClick={onClick}
-        aria-label="Add a step"
-        className={`${CARD} flex h-14 items-center justify-center gap-2 rounded-xl border border-dashed border-muted-foreground/50 bg-card/60 text-[13px] font-medium text-muted-foreground transition-colors hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50`}
-      >
-        <Plus className="h-4 w-4" aria-hidden /> {first ? 'Add the first step' : 'Add a step'}
-      </button>
+      {root ? (
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label="Add a step"
+          className={`${CARD} flex h-14 items-center justify-center gap-2 rounded-xl border border-dashed border-muted-foreground/50 bg-card/60 text-[13px] font-medium text-foreground/70 transition-colors hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50`}
+        >
+          <Plus className="h-4 w-4" aria-hidden /> Add the first step
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label="Add a step"
+          className="touch-target flex h-8 items-center gap-1.5 rounded-full border border-dashed border-muted-foreground/50 bg-card px-3 text-[13px] font-medium text-foreground/70 transition-colors hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden /> Add a step
+        </button>
+      )}
       <Line short />
     </div>
   )
 }
 
 function StepList({ steps, listKey, n, ...props }: CanvasProps & { steps: FlowStep[]; listKey: string; n: Map<string, number> }) {
-  if (!steps.length) return <EmptyLane first={listKey === ROOT} onClick={() => props.onAdd(listKey, 0)} />
+  if (!steps.length) return <EmptyLane root={listKey === ROOT} onClick={() => props.onAdd(listKey, 0)} />
   return (
     <div className="flex flex-col items-center">
-      <AddHere onClick={() => props.onAdd(listKey, 0)} label={steps.length ? 'Add a step here' : 'Add a step'} />
+      <AddHere onClick={() => props.onAdd(listKey, 0)} label="Add a step here" />
       {steps.map((step, i) => (
         <div key={step.id} className="flex flex-col items-center">
           <StepNode step={step} n={n} {...props} />
@@ -109,17 +192,14 @@ function StepList({ steps, listKey, n, ...props }: CanvasProps & { steps: FlowSt
   )
 }
 
-/** A lane's name: Yes and No say it with an icon as well as a colour. */
+/** A lane's name, the same in every lane: Yes and No add an icon and a colour to the words. */
 function LanePill({ step, label, index }: { step: FlowStep; label: string; index: number }) {
   const yes = step.kind === 'branch' && index === 0
   const no = step.kind === 'branch' && index === 1
-  const tone = yes
-    ? 'bg-emerald-500/15 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300'
-    : 'bg-muted text-foreground'
   return (
-    <span className={`inline-flex max-w-[16rem] items-center gap-1 truncate rounded-full border border-border/60 px-3 py-1 text-[13px] font-semibold ${tone}`}>
-      {yes && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
-      {no && <X className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+    <span className="inline-flex max-w-[16rem] items-center gap-1.5 truncate rounded-full border border-muted-foreground/40 bg-card px-3 py-1 text-[13px] font-semibold text-foreground shadow-sm">
+      {yes && <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />}
+      {no && <X className="h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden />}
       <span className="truncate">{label}</span>
     </span>
   )
@@ -129,25 +209,45 @@ function StepNode({ step, n, ...props }: CanvasProps & { step: FlowStep; n: Map<
   const Icon = STEP_ICONS[step.kind]
   const number = n.get(step.id)
   const on = props.selected === step.id
+  const gap = stepGap(step)
+  const can = props.canMove(step.id)
   const card = (
-    <button
-      type="button"
-      onClick={() => props.onSelect(step.id)}
-      aria-label={`Step ${number}: ${STEP_LABELS[step.kind]}`}
-      aria-pressed={on}
-      className={`${CARD} flex items-center gap-3 rounded-xl border bg-card p-3 text-left shadow-sm transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${on ? 'border-accent bg-accent/[0.06] ring-2 ring-accent/30' : 'border-border dark:border-white/15'}`}
-    >
-      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${STEP_TINTS[step.kind]}`}>
-        <Icon className="h-[18px] w-[18px]" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-foreground">
-          <span className="tabular-nums">{number}.</span> {STEP_LABELS[step.kind]}
+    <div data-step={step.id} className={`relative ${CARD} ${CARD_BASE} ${cardTone(on)}`}>
+      <button
+        type="button"
+        onClick={() => props.onSelect(step.id)}
+        aria-label={`Step ${number}: ${STEP_LABELS[step.kind]}`}
+        aria-pressed={on}
+        className="flex w-full items-center gap-3 rounded-xl p-3 pr-11 text-left focus-visible:outline-none"
+      >
+        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${STEP_TINTS[step.kind]}`}>
+          <Icon className="h-[18px] w-[18px]" aria-hidden />
         </span>
-        <span className="block text-[13px] text-muted-foreground line-clamp-2 sm:truncate">{describeStep(step, props.flow, props.options)}</span>
-      </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-    </button>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold leading-5 text-foreground">
+            <span className="tabular-nums">{number}.</span> {STEP_LABELS[step.kind]}
+          </span>
+          <span className="block text-[13px] text-foreground/70 line-clamp-2 sm:truncate">{describeStep(step, props.flow, props.options)}</span>
+          {gap && (
+            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
+              <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden />
+              {gap}
+            </span>
+          )}
+        </span>
+      </button>
+      <div className="absolute right-1.5 top-2">
+        <ActionMenu
+          label={`Actions for step ${number}`}
+          items={[
+            { label: 'Move up', icon: ArrowUp, disabled: !can.up, onSelect: () => props.onMove(step.id, -1) },
+            { label: 'Move down', icon: ArrowDown, disabled: !can.down, onSelect: () => props.onMove(step.id, 1) },
+            'separator',
+            { label: 'Delete step', icon: Trash2, tone: 'danger', onSelect: () => props.onRemove(step.id) },
+          ]}
+        />
+      </div>
+    </div>
   )
   if (!isLogic(step)) return card
   const lists = childLists(step)
@@ -158,22 +258,28 @@ function StepNode({ step, n, ...props }: CanvasProps & { step: FlowStep; n: Map<
       <Line />
       <div className={`flex ${fork ? 'w-full flex-col items-center gap-3 sm:w-auto sm:flex-row sm:items-stretch sm:gap-0' : 'flex-col items-center rounded-xl border border-dashed border-border bg-card/40 p-3'}`}>
         {lists.map((l, i) => {
-          const edge = lists.length === 1 ? '' : i === 0 ? 'sm:left-1/2 sm:right-0' : i === lists.length - 1 ? 'sm:left-0 sm:right-1/2' : 'sm:left-0 sm:right-0'
+          const first = i === 0
+          const last = i === lists.length - 1
+          // Each outer lane bends from the bar into its own line, the middle ones just cross it.
+          const top = first ? `left-[calc(50%-1px)] right-0 rounded-tl-xl border-l-2 border-t-2` : last ? `left-0 right-[calc(50%-1px)] rounded-tr-xl border-r-2 border-t-2` : 'left-0 right-0 border-t-2'
+          const bottom = first ? `left-[calc(50%-1px)] right-0 rounded-bl-xl border-b-2 border-l-2` : last ? `left-0 right-[calc(50%-1px)] rounded-br-xl border-b-2 border-r-2` : 'left-0 right-0 border-b-2'
+          const middle = !first && !last
           return (
             <div key={l.key} className={`relative flex flex-col items-center ${fork ? `${LANE} max-sm:w-full max-sm:rounded-xl max-sm:border max-sm:border-dashed max-sm:border-border max-sm:bg-card/40 max-sm:p-3 sm:px-3` : ''}`}>
-              {fork && <span className={`absolute top-0 hidden h-0.5 sm:block ${LINE} ${edge}`} aria-hidden />}
-              {fork && <span className={`hidden h-4 w-0.5 rounded-full sm:block ${LINE}`} aria-hidden />}
+              {fork && <span className={`absolute top-0 hidden h-4 sm:block ${EDGE} ${top}`} aria-hidden />}
+              {fork && <span className={`hidden h-4 w-0.5 sm:block ${middle ? `rounded-full ${LINE}` : ''}`} aria-hidden />}
               <LanePill step={step} label={l.label} index={i} />
               <StepList steps={l.steps} listKey={l.key} n={n} {...props} />
               {fork && <span className={`hidden min-h-[1rem] w-0.5 flex-1 rounded-full sm:block ${LINE}`} aria-hidden />}
-              {fork && <span className={`absolute bottom-0 hidden h-0.5 sm:block ${LINE} ${edge}`} aria-hidden />}
+              {fork && <span className={`hidden h-4 w-0.5 sm:block ${middle ? `rounded-full ${LINE}` : ''}`} aria-hidden />}
+              {fork && <span className={`absolute bottom-0 hidden h-4 sm:block ${EDGE} ${bottom}`} aria-hidden />}
             </div>
           )
         })}
       </div>
       <Line />
       {step.kind === 'parallel' || step.kind === 'for_each' ? (
-        <span className="mb-1 text-xs text-muted-foreground">{step.kind === 'parallel' ? 'Carries on once every path is done' : 'Carries on once everyone is done'}</span>
+        <span className="mb-1 text-[13px] text-foreground/70">{step.kind === 'parallel' ? 'Carries on once every path is done' : 'Carries on once everyone is done'}</span>
       ) : null}
     </div>
   )

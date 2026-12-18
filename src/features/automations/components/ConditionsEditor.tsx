@@ -5,7 +5,7 @@ import { Select } from '../../../components/ui/Select'
 import type { AutomationOptions } from '../describe'
 import { BUILTIN_FIELDS, CONDITION_ONLY_FIELDS, MAX_CONDITIONS, type AutomationCondition, type ConditionOp } from '../types'
 import { ListSelect } from './TriggerFields'
-import { ValueSelect } from './ValuePicker'
+import { grouped } from './ValuePicker'
 import type { ValueOption } from '../flow'
 
 const OPS: Record<ConditionOp, string> = { is: 'is', is_not: "isn't", contains: 'contains', is_empty: 'is empty', is_not_empty: "isn't empty" }
@@ -29,47 +29,58 @@ export function ConditionsEditor({
   return (
     <div className="space-y-3">
       {conditions.length === 0 && <p className="text-[13px] text-muted-foreground">{emptyText}</p>}
-      {conditions.map((c, i) => (
-        <div key={i} className="space-y-2 rounded-lg border border-border bg-muted/30 p-2.5">
-          <div className="flex items-center gap-2">
+      {conditions.map((c, i) => {
+        const noValue = c.kind === 'field' && (c.op === 'is_empty' || c.op === 'is_not_empty')
+        const cols = c.kind !== 'field' ? 'grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto]' : noValue ? 'grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1.2fr)_minmax(0,0.95fr)_minmax(0,1fr)_auto]'
+        const small = `${INPUT_CLASS} !px-2.5 text-[13px]`
+        return (
+          <div key={i} className={`grid items-center gap-1.5 rounded-lg border border-border bg-muted/30 p-2 ${cols}`}>
             <Select
-              aria-label="Condition"
-              value={c.kind}
+              aria-label={c.kind === 'field' ? 'Value' : 'Condition'}
+              value={c.kind === 'in_list' ? 'list:in' : c.kind === 'not_in_list' ? 'list:not' : c.key}
               onChange={(e) => {
-                const kind = e.target.value as AutomationCondition['kind']
-                set(i, kind === 'field' ? { kind, key: 'job_title', op: 'contains', value: '' } : { kind, listId: 'listId' in c ? c.listId : 0 })
+                const v = e.target.value
+                if (v === 'list:in' || v === 'list:not') set(i, { kind: v === 'list:in' ? 'in_list' : 'not_in_list', listId: 'listId' in c ? c.listId : 0 })
+                else if (c.kind === 'field') set(i, { ...c, key: v })
+                else set(i, { kind: 'field', key: v, op: 'is', value: '' })
               }}
-              className={`${INPUT_CLASS} flex-1`}
+              className={small}
             >
-              <option value="in_list">They're on a list</option>
-              <option value="not_in_list">They're not on a list</option>
-              <option value="field">A value</option>
+              {c.kind === 'field' && !fields.some((f) => f.key === c.key) && <option value={c.key}>{c.key || 'Choose…'}</option>}
+              <optgroup label="Lists">
+                <option value="list:in">They’re on a list</option>
+                <option value="list:not">They’re not on a list</option>
+              </optgroup>
+              {grouped(fields).map(([group, items]) => (
+                <optgroup key={group} label={group}>
+                  {items.map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {f.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
             </Select>
-            <Button type="button" variant="ghost" size="sm" aria-label="Remove condition" onClick={() => onChange(conditions.filter((_, j) => j !== i))}>
-              <X className="w-4 h-4" />
-            </Button>
-          </div>
-          {c.kind === 'field' ? (
-            <>
-              <ValueSelect label="Value" value={c.key} onChange={(key) => set(i, { ...c, key })} values={fields} />
-              <div className={`grid gap-2 ${c.op === 'is_empty' || c.op === 'is_not_empty' ? 'grid-cols-1' : 'grid-cols-[minmax(7.5rem,10rem)_1fr]'}`}>
-                <Select aria-label="Comparison" value={c.op} onChange={(e) => set(i, { ...c, op: e.target.value as ConditionOp })} className={INPUT_CLASS}>
+            {c.kind === 'field' ? (
+              <>
+                <Select aria-label="Comparison" value={c.op} onChange={(e) => set(i, { ...c, op: e.target.value as ConditionOp })} className={small}>
                   {(Object.keys(OPS) as ConditionOp[]).map((op) => (
                     <option key={op} value={op}>
                       {OPS[op]}
                     </option>
                   ))}
                 </Select>
-                {c.op !== 'is_empty' && c.op !== 'is_not_empty' && (
-                  <input aria-label="Value" value={c.value} onChange={(e) => set(i, { ...c, value: e.target.value })} className={INPUT_CLASS} maxLength={500} placeholder="Value" />
-                )}
-              </div>
-            </>
-          ) : (
-            <ListSelect value={c.listId} onChange={(listId) => set(i, { ...c, listId })} options={options} />
-          )}
-        </div>
-      ))}
+                {!noValue && <input aria-label="Value" value={c.value} onChange={(e) => set(i, { ...c, value: e.target.value })} className={small} maxLength={500} placeholder="Value" />}
+              </>
+            ) : (
+              <ListSelect value={c.listId} onChange={(listId) => set(i, { ...c, listId })} options={options} />
+            )}
+            <Button type="button" variant="ghost" size="sm" aria-label="Remove condition" title="Remove condition" onClick={() => onChange(conditions.filter((_, j) => j !== i))}>
+              <X className="w-4 h-4" />
+            </Button>
+          </div>
+        )
+      })}
       {conditions.length < MAX_CONDITIONS && (
         <Button type="button" variant="secondary" size="sm" leftIcon={<Plus className="w-4 h-4" />} onClick={() => onChange([...conditions, { kind: 'in_list', listId: 0 }])}>
           Add condition

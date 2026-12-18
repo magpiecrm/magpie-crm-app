@@ -90,7 +90,7 @@ function AutomationPage() {
   const draft: AutomationInputData = { name: a.name, trigger: a.trigger, conditions: a.conditions, flow: a.flow, once_per_contact: a.once_per_contact }
 
   return (
-    <div className="p-4 lg:p-8 max-w-5xl mx-auto">
+    <div className="p-4 lg:p-8 max-w-6xl mx-auto">
       <Link to="/sales/automations" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-4">
         <ArrowLeft className="w-4 h-4" /> Automations
       </Link>
