@@ -11,7 +11,7 @@ import { Avatar } from '../ui/Avatar'
 import { MagpieWordmark } from '../ui/MagpieLogo'
 
 // Grouped by the job being done: finding people, the people themselves,
-// selling to them, and marketing to them.
+// selling to them, what runs on its own, and marketing to them.
 const navItems = [
   {
     label: 'Find',
@@ -36,8 +36,11 @@ const navItems = [
       { label: 'Deals', to: '/sales/deals', icon: Handshake },
       { label: 'Sequences', to: '/sales/sequences', icon: Repeat },
       { label: 'Tasks', to: '/sales/tasks', icon: ListChecks },
-      { label: 'Automations', to: '/sales/automations', icon: Workflow },
     ],
+  },
+  {
+    label: 'Automate',
+    items: [{ label: 'Automations', to: '/sales/automations', icon: Workflow }],
   },
   {
     label: 'Market',

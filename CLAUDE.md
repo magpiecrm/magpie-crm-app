@@ -191,7 +191,7 @@ key), with the app's actions as tools.
     ports 587/465 on public addresses. Inboxes connected before this are
     checked once by the scheduler (`checkEarlierInboxes`). Microsoft 365
     isn't supported (password logins).
-  - `automations/` — "when X happens, do Y" (Sell → Automations), built as a
+  - `automations/` — "when X happens, do Y" (Automate → Automations), built as a
     flow on a top-down canvas: steps one under another, with If / else and
     Switch (one path), Parallel (every path, then a join) and For each (the
     steps once per person on a list or saved by an earlier Find prospects,
