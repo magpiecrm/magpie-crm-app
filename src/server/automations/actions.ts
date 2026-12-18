@@ -10,7 +10,7 @@ import { db, type DbSchema } from '../db'
 import { mergeContact, unfilledMergeTags, type MergeContact } from '../mergeTags'
 import { env } from '../env'
 import type { Automation, AutomationAction, AutomationEvent, StepOutcome, StepOutput } from '../../features/automations/types'
-import { MAX_PROSPECTS_PER_RUN } from '../../features/automations/types'
+import { MAX_PROSPECTS_PER_RUN, NEW_SEQUENCE_EMAILS } from '../../features/automations/types'
 
 type Contact = DbSchema['contacts'][number]
 
@@ -42,8 +42,9 @@ const skipped = (detail: string): ActionResult => ({ outcome: 'skipped', detail 
 const failed = (detail: string): ActionResult => ({ outcome: 'failed', detail })
 
 /** A value an earlier step gave (`steps.<id>.<output>[.<field>…]`) or the trigger's (`trigger.what`), as text; empty when there's none. */
-export function stepValue(key: string, ctx: Pick<ActionContext, 'outputs' | 'event'>): string {
+export function stepValue(key: string, ctx: Pick<ActionContext, 'outputs' | 'event'> & { now?: Date }): string {
   if (key === 'trigger.what') return ctx.event.label
+  if (key === 'trigger.date') return todayOf(ctx)
   const m = /^steps\.([a-z0-9]+)\.(.+)$/i.exec(key)
   if (!m) return ''
   let v: unknown = ctx.outputs[m[1]]
@@ -58,12 +59,15 @@ export function stepValue(key: string, ctx: Pick<ActionContext, 'outputs' | 'eve
 const TOKEN = /\{\{\s*((?:steps\.[a-z0-9]+|trigger)\.[a-z0-9_.]+)\s*\}\}/gi
 
 /** Fills `{{ steps… }}` and `{{ trigger.what }}` in a text (escaped for HTML when `html`); contact merge tags are left for mergeContact. */
-export function fillStepTokens(text: string, ctx: Pick<ActionContext, 'outputs' | 'event'>, html = false): string {
+export function fillStepTokens(text: string, ctx: Pick<ActionContext, 'outputs' | 'event'> & { now?: Date }, html = false): string {
   return text.replace(TOKEN, (_all, key: string) => {
     const v = stepValue(key, ctx)
     return html ? escapeHtml(v) : v
   })
 }
+
+/** The run's date, for a name: "18 Dec 2026" (UTC). */
+const todayOf = (ctx: { now?: Date }) => (ctx.now ?? new Date()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 const listName = (id: number) => db.data.lists.find((l) => Number(l.id) === Number(id))?.name ?? null
 const onList = (listId: number, email: string) => db.data.list_contacts.some((lc) => Number(lc.list_id) === Number(listId) && lc.contact_email === email)
@@ -157,8 +161,11 @@ async function sendEmail(a: Extract<AutomationAction, { kind: 'send_email' }>, c
 }
 
 async function findProspects(a: Extract<AutomationAction, { kind: 'find_prospects' }>, ctx: ActionContext): Promise<ActionResult> {
-  const list = listName(a.listId)
-  if (list === null) return failed('The list it saves to was deleted. Choose another.')
+  const isNew = a.newListName !== undefined
+  const newName = isNew ? fill(a.newListName!, ctx) : ''
+  if (isNew && !newName) return failed('The new list has no name.')
+  const existing = isNew ? null : listName(a.listId)
+  if (!isNew && existing === null) return failed('The list it saves to was deleted. Choose another.')
   const persona = a.personaId ? db.getPersona(a.personaId) : null
   if (a.personaId && !persona) return failed('Its persona was deleted. Choose another, or give job titles.')
   const c = persona?.criteria
@@ -179,7 +186,19 @@ async function findProspects(a: Extract<AutomationAction, { kind: 'find_prospect
   const people = page.items.slice(0, count)
   if (!people.length) return done('Searched, and found nobody new.', { found: 0, saved: 0, people: [] })
 
-  const job = await startSave(a.listId, people, persona?.id)
+  // A new list is made only once there's somebody to put on it, and a number is added to a name that's taken.
+  let listId = a.listId
+  let list = existing ?? ''
+  if (isNew) {
+    const { createList } = await import('../emailService')
+    const taken = new Set(db.data.lists.map((l) => l.name.trim().toLowerCase()))
+    let name = newName.slice(0, 120)
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${newName.slice(0, 110)} ${n}`
+    const made = await createList(name)
+    listId = Number(made.id)
+    list = name
+  }
+  const job = await startSave(listId, people, persona?.id)
   const { getJob } = await import('../prospecting/save')
   let state = getJob(job.id) ?? job
   const giveUpAt = Date.now() + 20 * 60_000
@@ -197,7 +216,31 @@ async function findProspects(a: Extract<AutomationAction, { kind: 'find_prospect
     found: people.length,
     saved,
     people: emails,
+    list_id: listId,
+    list_name: list,
   })
+}
+
+async function createSequence(a: Extract<AutomationAction, { kind: 'create_sequence' }>, ctx: ActionContext): Promise<ActionResult> {
+  const name = fill(a.name, ctx)
+  if (!name) return failed('The new sequence has no name.')
+  const persona = a.personaId ? db.getPersona(a.personaId) : null
+  if (a.personaId && !persona) return failed('Its persona was deleted. Choose another, or say what you offer.')
+  const brief = fill(a.brief, ctx)
+  if (!persona && !brief) return failed('Say who the sequence is for (a persona) or what you offer.')
+  if (a.senderId !== null && !db.data.senders.some((s) => s.id === a.senderId)) return failed('The sender it sends from was removed. Choose another.')
+  const emails = Math.max(NEW_SEQUENCE_EMAILS.min, Math.min(NEW_SEQUENCE_EMAILS.max, Math.round(a.emails)))
+
+  const { writeSequenceEmails } = await import('../sequences/aiDraft')
+  const written = await writeSequenceEmails({ persona: persona ? { name: persona.name, description: persona.description, criteria: persona.criteria, painPoints: persona.painPoints, valueProp: persona.valueProp } : null, brief, emails })
+
+  const { sequences } = await import('../sequences')
+  const taken = new Set((db.data.sequences ?? []).map((s) => s.name.trim().toLowerCase()))
+  let unique = name.slice(0, 120)
+  for (let n = 2; taken.has(unique.toLowerCase()); n++) unique = `${name.slice(0, 110)} ${n}`
+  const made = sequences.create({ name: unique, senderId: a.senderId }, ctx.actor)
+  const s = sequences.update(made.id, { steps: written })
+  return done(`Made the sequence "${s.name}" as a draft, with ${written.length} emails written by AI. Check it, then start it from Sequences.`, { sequence: s.name, sequence_id: s.id })
 }
 
 export async function runAction(a: AutomationAction, ctx: ActionContext): Promise<ActionResult> {
@@ -224,8 +267,10 @@ export async function runAction(a: AutomationAction, ctx: ActionContext): Promis
     }
 
     case 'enroll_sequence': {
-      const s = (db.data.sequences ?? []).find((x) => x.id === a.sequenceId)
-      if (!s) return failed('The sequence was deleted. Choose another.')
+      // `step:<id>`: the sequence an earlier Create a sequence step made in this run.
+      const id = a.sequenceId.startsWith('step:') ? String(ctx.outputs[a.sequenceId.slice('step:'.length)]?.sequence_id ?? '') : a.sequenceId
+      const s = (db.data.sequences ?? []).find((x) => x.id === id)
+      if (!s) return failed(a.sequenceId.startsWith('step:') ? 'The step that makes the sequence made none.' : 'The sequence was deleted. Choose another.')
       const { sequences } = await import('../sequences')
       const result = sequences.enroll(s.id, [email!], {}, ctx.actor)
       if (result.enrolled) return done(`Added to "${s.name}"${s.status === 'active' ? '' : ` (it's ${s.status}, so nothing sends until it runs)`}`, { sequence: s.name })
@@ -342,5 +387,8 @@ export async function runAction(a: AutomationAction, ctx: ActionContext): Promis
 
     case 'find_prospects':
       return findProspects(a, ctx)
+
+    case 'create_sequence':
+      return createSequence(a, ctx)
   }
 }

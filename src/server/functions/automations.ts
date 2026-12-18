@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { CONDITION_OPS, MAX_CASES, MAX_CONDITIONS, MAX_PATHS, MAX_PROSPECTS_PER_RUN, MAX_STEPS, SCHEDULE_EVERY, WAIT_UNITS, type FlowStep } from '../../features/automations/types'
+import { CONDITION_OPS, MAX_CASES, MAX_CONDITIONS, MAX_PATHS, MAX_PROSPECTS_PER_RUN, MAX_STEPS, NEW_SEQUENCE_EMAILS, SCHEDULE_EVERY, WAIT_UNITS, type FlowStep } from '../../features/automations/types'
 
 // Automations (server/automations/): when something happens, do things.
 
@@ -56,6 +56,15 @@ const action = z.discriminatedUnion('kind', [
     keyword: text(200),
     count: z.number().int().min(1).max(MAX_PROSPECTS_PER_RUN),
     listId,
+    newListName: text(120).optional(),
+  }),
+  z.object({
+    kind: z.literal('create_sequence'),
+    name: text(120),
+    personaId: id.nullable(),
+    brief: text(1500),
+    senderId: z.number().int().nullable(),
+    emails: z.number().int().min(NEW_SEQUENCE_EMAILS.min).max(NEW_SEQUENCE_EMAILS.max),
   }),
 ])
 

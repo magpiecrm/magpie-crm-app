@@ -3,6 +3,7 @@
 
 import { randomUUID } from 'crypto'
 import { db } from '../db'
+import { aiAvailable } from '../copilot/availability'
 import { queueAutomationFor, triggerMatches } from './events'
 import { nextScheduledRun } from './schedule'
 import { webhookUrlProblem } from './webhook'
@@ -13,6 +14,7 @@ import {
   CONDITION_ONLY_FIELDS,
   MAX_PROSPECTS_PER_RUN,
   MAX_WAIT_MINUTES,
+  NEW_SEQUENCE_EMAILS,
   TRIGGER_LABELS,
   waitMinutes,
   type Automation,
@@ -80,7 +82,8 @@ function knownKey(key: string): boolean {
     [...BUILTIN_FIELDS, ...CONDITION_ONLY_FIELDS].some((f) => f.key === key) ||
     (key.startsWith('custom.') && db.getContactFields().some((f) => `custom.${f.key}` === key)) ||
     /^steps\.[a-z0-9]+\.[a-z0-9_.]+$/i.test(key) ||
-    key === 'trigger.what'
+    key === 'trigger.what' ||
+    key === 'trigger.date'
   )
 }
 
@@ -113,6 +116,7 @@ function stepProblem(a: FlowStep, which: string): string | null {
         if (!listExists(a.listId)) return `${which}: choose a list.`
         break
       case 'enroll_sequence':
+        if (a.sequenceId.startsWith('step:')) break
         if (!(db.data.sequences ?? []).some((s) => s.id === a.sequenceId && s.status !== 'archived')) return `${which}: choose a sequence.`
         break
       case 'send_email':
@@ -140,8 +144,17 @@ function stepProblem(a: FlowStep, which: string): string | null {
         if (problem) return `${which}: ${problem}.`
         break
       }
+      case 'create_sequence': {
+        if (!a.name.trim()) return `${which}: give the new sequence a name.`
+        if (a.personaId ? !db.getPersona(a.personaId) : !a.brief.trim()) return `${which}: choose a persona, or say what you offer.`
+        if (a.senderId !== null && !db.data.senders.some((s) => s.id === a.senderId)) return `${which}: choose who it's from.`
+        if (a.emails < NEW_SEQUENCE_EMAILS.min || a.emails > NEW_SEQUENCE_EMAILS.max) return `${which}: write between ${NEW_SEQUENCE_EMAILS.min} and ${NEW_SEQUENCE_EMAILS.max} emails.`
+        const ai = aiAvailable()
+        if (!ai.ok) return `${which}: writing a sequence needs AI. ${ai.reason}`
+        break
+      }
       case 'find_prospects':
-        if (!listExists(a.listId)) return `${which}: choose the list to save them to.`
+        if (a.newListName !== undefined ? !a.newListName.trim() : !listExists(a.listId)) return `${which}: ${a.newListName !== undefined ? 'name the new list' : 'choose the list to save them to'}.`
         if (a.personaId ? !db.getPersona(a.personaId) : !a.titles.some((x) => x.trim()) && !a.keyword.trim()) return `${which}: choose a persona, or give job titles.`
         if (a.count < 1 || a.count > MAX_PROSPECTS_PER_RUN) return `${which}: find between 1 and ${MAX_PROSPECTS_PER_RUN} people a run.`
         break

@@ -67,6 +67,7 @@ export const ACTION_KINDS = [
   'notify_team',
   'webhook',
   'find_prospects',
+  'create_sequence',
 ] as const
 export type ActionKind = (typeof ACTION_KINDS)[number]
 
@@ -74,6 +75,7 @@ export type AutomationAction =
   | { kind: 'wait'; amount: number; unit: WaitUnit }
   | { kind: 'add_to_list'; listId: number }
   | { kind: 'remove_from_list'; listId: number }
+  /** `sequenceId` is a sequence's id, or `step:<id>`: the one that earlier Create a sequence step made this run. */
   | { kind: 'enroll_sequence'; sequenceId: string }
   /** A template, or a short message written here (`body`, plain text) when there's no template. */
   | { kind: 'send_email'; senderId: number | null; subject: string; templateId: string | null; body: string }
@@ -93,7 +95,23 @@ export type AutomationAction =
    * finds (with a found email) to a list: what's added there can start
    * another automation. Runs one at a time across the workspace.
    */
-  | { kind: 'find_prospects'; personaId: string | null; titles: string[]; country: string; keyword: string; count: number; listId: number }
+  | {
+      kind: 'find_prospects'
+      personaId: string | null
+      titles: string[]
+      country: string
+      keyword: string
+      count: number
+      listId: number
+      /** Left out: saves to `listId`. A name, even an empty one still being typed: each run makes a new list of this name (numbered if it's taken) and saves there. */
+      newListName?: string
+    }
+  /**
+   * Makes a new sequence each run, a draft, its emails written by the AI from a persona and
+   * what's being offered. People can be added to it (an Add to a sequence step can pick it),
+   * but nothing sends until someone starts it.
+   */
+  | { kind: 'create_sequence'; name: string; personaId: string | null; brief: string; senderId: number | null; emails: number }
 
 /** An action as a step of a flow. */
 export type ActionStep = AutomationAction & { id: string }
@@ -273,6 +291,7 @@ export const ACTION_LABELS: Record<ActionKind, string> = {
   notify_team: 'Notify the team',
   webhook: 'Send to a webhook',
   find_prospects: 'Find prospects',
+  create_sequence: 'Create a sequence',
 }
 
 /** Actions that do something to a person, and so do nothing in a run for nobody. */
@@ -290,6 +309,8 @@ export const CONDITION_ONLY_FIELDS = [
   { key: 'status', label: 'Status' },
 ] as const
 
+/** The emails a Create a sequence step writes: its first, and follow-ups. */
+export const NEW_SEQUENCE_EMAILS = { min: 2, max: 5 } as const
 export const MAX_PROSPECTS_PER_RUN = 50
 /** Steps in a whole flow, branches' included. */
 export const MAX_STEPS = 100
@@ -350,6 +371,8 @@ export function defaultAction(kind: ActionKind): AutomationAction {
       return { kind, url: '' }
     case 'find_prospects':
       return { kind, personaId: null, titles: [], country: '', keyword: '', count: 25, listId: 0 }
+    case 'create_sequence':
+      return { kind, name: 'Outreach {{ trigger.date }}', personaId: null, brief: '', senderId: null, emails: 3 }
   }
 }
 
@@ -380,7 +403,9 @@ export const STEP_OUTPUTS: Partial<Record<ActionKind, Array<{ key: string; label
     { key: 'status', label: 'Answer status' },
     { key: 'body', label: 'Answer (add .name for a JSON field)' },
   ],
+  create_sequence: [{ key: 'sequence', label: 'Sequence name' }],
   find_prospects: [
+    { key: 'list_name', label: 'List name' },
     { key: 'found', label: 'People found' },
     { key: 'saved', label: 'People saved' },
   ],

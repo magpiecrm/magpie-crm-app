@@ -33,7 +33,9 @@ export function stepGaps(step: FlowStep): string[] {
     case 'webhook':
       return step.url.trim() ? [] : ['Needs a web address']
     case 'find_prospects':
-      return step.listId ? [] : ['Choose a list to save them to']
+      return step.newListName !== undefined ? (step.newListName.trim() ? [] : ['Name the new list']) : step.listId ? [] : ['Choose a list to save them to']
+    case 'create_sequence':
+      return [...(step.name.trim() ? [] : ['Needs a name']), ...(step.personaId || step.brief.trim() ? [] : ['Say who it’s for or what you offer'])]
     default:
       return []
   }

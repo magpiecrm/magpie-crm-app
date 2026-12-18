@@ -112,3 +112,86 @@ test('an automation adds each new contact to a list and emails them, and its run
 
   expect(problems()).toEqual([])
 })
+
+test('an automation finds people from a described persona into a new list, writes a sequence for them and adds them to it', async ({ page, problems, host }) => {
+  await ensureSender(page)
+  const name = unique('AU6 find and write')
+  const persona = unique('AU6 persona')
+  const list = unique('AU6 found')
+  const sequence = unique('AU6 outreach')
+
+  // The AI's answer to "describe who you want": a persona with a name of ours.
+  await host.control({
+    ai: [
+      {
+        toolUse: {
+          name: 'suggestSearch',
+          input: {
+            companies: 'Software companies in the UK.',
+            industries: ['Software Development'],
+            companySizes: ['11-50'],
+            country: '',
+            keyword: '',
+            people: 'Their heads of marketing.',
+            // A search carries on from where the last one with these filters stopped, so this runs once on a fresh stack.
+            titles: ['Growth Lead'],
+            seniorities: [],
+            name: persona,
+          },
+        },
+      },
+    ],
+  })
+
+  // The recipe: every Monday find people into a new list, write a sequence, add each one to it.
+  await page.goto('/sales/automations/new?recipe=find-and-write')
+  await page.getByRole('textbox', { name: 'Name' }).fill(name)
+
+  // Step 1 searches for a description in words, saved as a persona, into a list of its own.
+  await page.getByRole('button', { name: 'Step 1: Find prospects' }).click()
+  const find = page.getByRole('dialog', { name: '1. Find prospects' })
+  await find.getByRole('textbox', { name: /describe who you want/i }).fill('Heads of marketing at small UK software companies')
+  await find.getByRole('button', { name: 'Make a persona' }).click()
+  await expect(find.getByRole('textbox', { name: /describe who you want/i })).toHaveCount(0)
+  await expect(find.getByRole('combobox', { name: 'Who' })).toContainText(persona)
+  await find.getByRole('textbox', { name: "New list's name" }).fill(list)
+  await find.getByRole('button', { name: 'Close' }).click()
+
+  // Step 2 writes the sequence for that persona.
+  await page.getByRole('button', { name: 'Step 2: Create a sequence' }).click()
+  const make = page.getByRole('dialog', { name: '2. Create a sequence' })
+  await make.getByRole('textbox', { name: 'Name' }).fill(sequence)
+  await choose(page, make.getByRole('combobox', { name: "Who it's for" }), `Persona: ${persona}`)
+  await make.getByRole('textbox', { name: 'What you offer' }).fill('We take hand-offs between teams off your plate.')
+  await make.getByRole('button', { name: 'Close' }).click()
+  // Step 3 adds each person found to the sequence made above.
+  await expect(page.getByRole('button', { name: /^Step 4: Add to a sequence/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Save automation' }).click()
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
+
+  // Run it once now.
+  await page.getByRole('button', { name: 'Run now' }).click()
+  const run = page.getByRole('dialog', { name: `Run “${name}” now` })
+  await choose(page, run.getByRole('combobox', { name: 'Run it for' }), 'Nobody: run once')
+  await run.getByRole('button', { name: 'Run now' }).click()
+  await page.getByRole('tab', { name: 'Runs' }).click().catch(() => page.getByRole('button', { name: 'Runs' }).click())
+  const row = page.getByRole('row').filter({ hasText: 'Done' }).first()
+  await expect(row).toBeVisible({ timeout: 120_000 })
+  await row.click()
+  await expect(page.getByText(`Made the sequence "${sequence}" as a draft`)).toBeVisible()
+
+  // The new list has the people it found, and the sequence is a draft of its own with them in it.
+  await page.goto('/marketing/lists')
+  await expect(page.getByText(list)).toBeVisible()
+  await page.goto('/sales/sequences')
+  await expect(page.getByText(sequence)).toBeVisible()
+
+  // Deleted, so it doesn't run on a Monday on this stack.
+  await page.goto('/sales/automations')
+  await page.getByRole('link', { name }).click()
+  await page.getByRole('button', { name: 'Delete automation' }).click()
+  await page.getByRole('alertdialog', { name: `Delete “${name}”?` }).getByRole('button', { name: 'Delete automation' }).click()
+  await expect(page.getByRole('link', { name })).toHaveCount(0)
+
+  expect(problems()).toEqual([])
+})

@@ -6,9 +6,12 @@ import { Select } from '../../../components/ui/Select'
 import type { AutomationOptions } from '../describe'
 import { BUILTIN_FIELDS, MAX_PROSPECTS_PER_RUN, WAIT_UNITS, type AutomationAction, type WaitUnit } from '../types'
 import { tokenFor, type ValueOption } from '../flow'
+import { IcpFromWords } from './IcpFromWords'
 import { InsertValue } from './ValuePicker'
 import { ListSelect } from './TriggerFields'
 
+/** What a new list is called until it's changed. */
+const NEW_LIST_NAME = 'Prospects {{ trigger.date }}'
 const MERGE_HINT = 'Use Insert a value for their details or what an earlier step did.'
 const DUE_CHOICES: Array<[string, number | null]> = [
   ['No due date', null],
@@ -31,7 +34,20 @@ function NeedsText({ children }: { children: ReactNode }) {
   )
 }
 
-export function ActionFields({ action: a, options, onChange, values }: { action: AutomationAction; options?: AutomationOptions; onChange: (a: AutomationAction) => void; values: ValueOption[] }) {
+export function ActionFields({
+  action: a,
+  options,
+  onChange,
+  values,
+  made = [],
+}: {
+  action: AutomationAction
+  options?: AutomationOptions
+  onChange: (a: AutomationAction) => void
+  values: ValueOption[]
+  /** Sequences an earlier Create a sequence step makes, for Add to a sequence to pick. */
+  made?: Array<{ id: string; label: string }>
+}) {
   const add = (text: string, key: string) => `${text}${text && !/\s$/.test(text) ? ' ' : ''}${tokenFor(key)}`
   switch (a.kind) {
     case 'wait':
@@ -68,12 +84,23 @@ export function ActionFields({ action: a, options, onChange, values }: { action:
           <Field label="Sequence" hint="Not if they've unsubscribed, bounced, or are in another running sequence.">
             <Select value={a.sequenceId} onChange={(e) => onChange({ ...a, sequenceId: e.target.value })} className={INPUT_CLASS}>
               <option value="">Choose a sequence…</option>
-              {options?.sequences.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                  {s.status === 'active' ? '' : ` (${s.status})`}
-                </option>
-              ))}
+              {made.length > 0 && (
+                <optgroup label="Made earlier in this flow">
+                  {made.map((m) => (
+                    <option key={m.id} value={`step:${m.id}`}>
+                      {m.label}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <optgroup label="Sequences you have">
+                {options?.sequences.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                    {s.status === 'active' ? '' : ` (${s.status})`}
+                  </option>
+                ))}
+              </optgroup>
             </Select>
           </Field>
         </FieldGrid>
@@ -252,24 +279,93 @@ export function ActionFields({ action: a, options, onChange, values }: { action:
         </Field>
       )
 
-    case 'find_prospects':
+    case 'create_sequence':
       return (
         <div className="space-y-4">
+          <Field label="Name" hint="Each run makes a new sequence, numbered if the name is taken.">
+            <input value={a.name} onChange={(e) => onChange({ ...a, name: e.target.value })} className={INPUT_CLASS} maxLength={120} />
+            <InsertValue values={values} onPick={(k) => onChange({ ...a, name: add(a.name, k) })} />
+          </Field>
+          <Field label="Who it's for" hint="The AI writes to this persona's kind of company and role.">
+            <Select value={a.personaId ?? ''} onChange={(e) => onChange({ ...a, personaId: e.target.value || null })} className={INPUT_CLASS}>
+              <option value="">No persona: just what I offer</option>
+              {options?.personas.map((p) => (
+                <option key={p.id} value={p.id}>
+                  Persona: {p.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {!a.personaId && <IcpFromWords onMade={(personaId) => onChange({ ...a, personaId })} />}
+          <Field label="What you offer" hint="A few sentences: what it is and what it does for them. The emails claim nothing more.">
+            <textarea value={a.brief} onChange={(e) => onChange({ ...a, brief: e.target.value })} rows={4} className={`${INPUT_CLASS} resize-y`} maxLength={1500} />
+          </Field>
           <FieldGrid>
-            <Field label="Who" hint="A persona's search filters, or job titles here.">
-              <Select value={a.personaId ?? ''} onChange={(e) => onChange({ ...a, personaId: e.target.value || null })} className={INPUT_CLASS}>
-                <option value="">Job titles I give</option>
-                {options?.personas.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    Persona: {p.name}
+            <Field label="From">
+              <Select value={a.senderId === null ? '' : String(a.senderId)} onChange={(e) => onChange({ ...a, senderId: e.target.value ? Number(e.target.value) : null })} className={INPUT_CLASS}>
+                <option value="">The default sender</option>
+                {options?.senders.map((s) => (
+                  <option key={s.id} value={String(s.id)}>
+                    {s.name ? `${s.name} · ${s.email}` : s.email}
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field label="Save to">
-              <ListSelect value={a.listId} onChange={(listId) => onChange({ ...a, listId })} options={options} />
+            <Field label="Emails">
+              <Select value={String(a.emails)} onChange={(e) => onChange({ ...a, emails: Number(e.target.value) })} className={INPUT_CLASS}>
+                {[2, 3, 4, 5].map((n) => (
+                  <option key={n} value={String(n)}>
+                    {n} emails
+                  </option>
+                ))}
+              </Select>
             </Field>
           </FieldGrid>
+          <Notice level="info">
+            <strong className="font-semibold">It's made as a draft: nothing sends until someone starts it from Sequences.</strong> Add people to it with an Add to a sequence step, and read the emails before you start it.
+          </Notice>
+        </div>
+      )
+
+    case 'find_prospects':
+      return (
+        <div className="space-y-4">
+          <Field label="Who" hint="A persona's search filters, or job titles here.">
+            <Select value={a.personaId ?? ''} onChange={(e) => onChange({ ...a, personaId: e.target.value || null })} className={INPUT_CLASS}>
+              <option value="">Job titles I give</option>
+              {options?.personas.map((p) => (
+                <option key={p.id} value={p.id}>
+                  Persona: {p.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {!a.personaId && <IcpFromWords onMade={(personaId) => onChange({ ...a, personaId })} />}
+          <Field label="Save to">
+            <Select
+              value={a.newListName !== undefined ? 'new' : a.listId ? String(a.listId) : ''}
+              onChange={(e) => {
+                const v = e.target.value
+                if (v === 'new') onChange({ ...a, newListName: NEW_LIST_NAME })
+                else onChange({ ...a, listId: Number(v) || 0, newListName: undefined })
+              }}
+              className={INPUT_CLASS}
+            >
+              <option value="">Choose a list…</option>
+              <option value="new">A new list each run</option>
+              {options?.lists.map((l) => (
+                <option key={l.id} value={String(l.id)}>
+                  {l.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {a.newListName !== undefined && (
+            <Field label="New list's name" hint="Made when it finds somebody, and numbered if a list has the name already.">
+              <input value={a.newListName} onChange={(e) => onChange({ ...a, newListName: e.target.value })} className={INPUT_CLASS} maxLength={120} />
+              <InsertValue values={values} onPick={(k) => onChange({ ...a, newListName: add(a.newListName ?? '', k) })} />
+            </Field>
+          )}
           {!a.personaId && (
             <FieldGrid cols={3}>
               <Field label="Job titles" hint="Separate with commas.">

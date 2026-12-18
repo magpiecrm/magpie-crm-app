@@ -1,4 +1,4 @@
-import { Bell, Clock, Columns2, GitBranch, Handshake, ListChecks, ListMinus, ListPlus, Mail, MoveRight, PencilLine, Repeat2, Route, Search, Split, Webhook, type LucideIcon } from 'lucide-react'
+import { Bell, Clock, Columns2, GitBranch, Handshake, ListChecks, ListMinus, ListPlus, Mail, MoveRight, PencilLine, Repeat2, Route, Search, Sparkles, Split, Webhook, type LucideIcon } from 'lucide-react'
 import type { StepKind } from '../types'
 
 export const STEP_ICONS: Record<StepKind, LucideIcon> = {
@@ -14,6 +14,7 @@ export const STEP_ICONS: Record<StepKind, LucideIcon> = {
   notify_team: Bell,
   webhook: Webhook,
   find_prospects: Search,
+  create_sequence: Sparkles,
   branch: GitBranch,
   switch: Split,
   parallel: Columns2,
@@ -38,6 +39,7 @@ export const STEP_HINTS: Record<StepKind, string> = {
   notify_team: 'In the bell and on phones',
   webhook: 'Call Zapier, Make or your API',
   find_prospects: 'Find people and save them',
+  create_sequence: 'A new sequence, written by AI',
 }
 
 /** The colour a kind of step wears (icon tile), by what it is: flow control, messages, lists and data, deals and tasks, outside systems. */
@@ -56,6 +58,7 @@ export const STEP_TINTS: Record<StepKind, string> = {
   send_email: MESSAGE,
   notify_team: MESSAGE,
   enroll_sequence: MESSAGE,
+  create_sequence: MESSAGE,
   add_to_list: DATA,
   remove_from_list: DATA,
   update_field: DATA,

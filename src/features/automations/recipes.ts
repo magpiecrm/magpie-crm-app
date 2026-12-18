@@ -107,6 +107,27 @@ export const RECIPES: Recipe[] = [
     },
   },
   {
+    id: 'find-and-write',
+    title: 'Find people and write them a sequence',
+    description: 'Every Monday, find new people for a persona into a new list, have the AI write a sequence for them, and add each one to it. The sequence is a draft: read it and start it yourself.',
+    draft: (timeZone) => {
+      const find = id()
+      const seq = id()
+      return {
+        name: 'Find people and write them a sequence',
+        trigger: { ...defaultTrigger('schedule', timeZone), every: 'week', weekday: 1 } as AutomationInputData['trigger'],
+        conditions: [],
+        flow: [
+          { id: find, kind: 'find_prospects', personaId: null, titles: [], country: '', keyword: '', count: 25, listId: 0, newListName: 'Prospects {{ trigger.date }}' },
+          { id: seq, kind: 'create_sequence', name: 'Outreach {{ trigger.date }}', personaId: null, brief: '', senderId: null, emails: 3 },
+          { id: id(), kind: 'for_each', source: { kind: 'step', stepId: find }, steps: [{ id: id(), kind: 'enroll_sequence', sequenceId: `step:${seq}` }] },
+          { id: id(), kind: 'notify_team', message: 'New sequence "{{ steps.' + seq + '.sequence }}" ready to read: {{ steps.' + find + '.saved }} people are on it' },
+        ],
+        once_per_contact: false,
+      }
+    },
+  },
+  {
     id: 'route-by-country',
     title: 'Route sign-ups by country',
     description: 'When someone is added to a list, put them in the sequence for their country, or a general one.',

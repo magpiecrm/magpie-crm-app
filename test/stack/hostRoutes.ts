@@ -154,13 +154,24 @@ function aiAnswer(body: any, ctx: Ctx) {
   if (queued?.toolUse) content = [toolUse(queued.toolUse.name, queued.toolUse.input)]
   else if (queued?.text) content = [{ type: 'text', text: queued.text }]
   else {
-    const answerTool = tools.find((t) => ['suggestPersonas', 'suggestSearch', 'companyFacts', 'writeEmail', 'writeFollowUp', 'writeReply'].includes(t.name ?? ''))
+    const answerTool = tools.find((t) => ['suggestPersonas', 'suggestSearch', 'companyFacts', 'writeEmail', 'writeFollowUp', 'writeReply', 'writeSequence'].includes(t.name ?? ''))
     switch (answerTool?.name) {
       case 'writeEmail':
         content = [toolUse('writeEmail', { subject: 'An idea for your team', body: EMAIL_BODY, facts_used: [] })]
         break
       case 'writeFollowUp':
         content = [toolUse('writeFollowUp', { body: 'One more thought: when a team grows past forty people, the hand-offs are usually where time goes missing. We make those hand-offs automatic. Is that something you are looking at this quarter?', facts_used: [] })]
+        break
+      case 'writeSequence':
+        content = [
+          toolUse('writeSequence', {
+            emails: [
+              { delay_days: 0, subject: 'A quick idea for your team', body: 'Hi {{ contact.first_name | default: "there" }}, teams like the one at {{ contact.company }} usually lose a few hours a week chasing the same updates by hand. We take that off your plate. Would a short call next week be useful?' },
+              { delay_days: 3, subject: '', body: 'Hi {{ contact.first_name | default: "there" }}, one more thought: once a team passes forty people, hand-offs are where the time goes. We make them automatic. Is that on your list this quarter?' },
+              { delay_days: 4, subject: '', body: 'Hi {{ contact.first_name | default: "there" }}, a lighter question: who looks after hand-offs between your teams today? If it is a small job we can just show you how others fix it.' },
+            ],
+          }),
+        ]
         break
       case 'writeReply':
         content = [toolUse('writeReply', { body: 'Thanks for getting back to me. Happy to send over a short summary, or we could find twenty minutes next week if that is easier.' })]

@@ -25,6 +25,12 @@ export function StepPanel({
   return <StepFields step={step} flow={flow} options={options} onChange={onChange} values={values} />
 }
 
+/** The Create a sequence steps before this one, for Add to a sequence to pick from. */
+function madeSequences(flow: FlowStep[], stepId: string) {
+  const n = numbering(flow)
+  return (availableAt(flow, stepId) ?? []).filter((s) => s.kind === 'create_sequence').map((s) => ({ id: s.id, label: `The sequence step ${n.get(s.id)} makes` }))
+}
+
 function StepFields({ step, flow, options, onChange, values }: { step: FlowStep; flow: FlowStep[]; options?: AutomationOptions; onChange: (s: FlowStep) => void; values: ReturnType<typeof valueOptions> }) {
   switch (step.kind) {
     case 'branch':
@@ -163,6 +169,6 @@ function StepFields({ step, flow, options, onChange, values }: { step: FlowStep;
     }
 
     default:
-      return <ActionFields action={step} options={options} onChange={(a) => onChange({ ...a, id: step.id } as FlowStep)} values={values} />
+      return <ActionFields action={step} options={options} onChange={(a) => onChange({ ...a, id: step.id } as FlowStep)} values={values} made={madeSequences(flow, step.id)} />
   }
 }

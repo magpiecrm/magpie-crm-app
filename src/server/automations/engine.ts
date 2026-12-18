@@ -339,7 +339,7 @@ export async function runJob(job: AutomationJob, lane: 'fast' | 'slow', clock: (
       }
 
       default: {
-        if (step.kind === 'find_prospects' && lane === 'fast') {
+        if ((step.kind === 'find_prospects' || step.kind === 'create_sequence') && lane === 'fast') {
           db.mutate(() => enqueue({ ...threadOf(job), lane: 'slow' }, clock().toISOString()))
           kickAutomations(0)
           return

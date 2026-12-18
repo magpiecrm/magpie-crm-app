@@ -41,7 +41,7 @@ export function describeAction(a: AutomationAction, o?: AutomationOptions): stri
     case 'remove_from_list':
       return `Take off “${list(a.listId)}”`
     case 'enroll_sequence':
-      return `Add to “${o?.sequences.find((s) => s.id === a.sequenceId)?.name ?? 'a sequence'}”`
+      return a.sequenceId.startsWith('step:') ? 'Add to the sequence made above' : `Add to “${o?.sequences.find((s) => s.id === a.sequenceId)?.name ?? 'a sequence'}”`
     case 'send_email':
       return a.subject ? `Email “${a.subject}”` : 'Send an email'
     case 'create_task':
@@ -64,7 +64,9 @@ export function describeAction(a: AutomationAction, o?: AutomationOptions): stri
       }
     }
     case 'find_prospects':
-      return `Find ${a.count} prospects into “${list(a.listId)}”`
+      return a.newListName !== undefined ? `Find ${a.count} prospects into a new list` : `Find ${a.count} prospects into “${list(a.listId)}”`
+    case 'create_sequence':
+      return a.personaId ? `A new sequence for ${o?.personas.find((x) => x.id === a.personaId)?.name ?? 'a persona'}, written by AI` : 'A new sequence, written by AI'
     default:
       return ACTION_LABELS[(a as AutomationAction).kind]
   }

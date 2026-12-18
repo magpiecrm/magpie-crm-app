@@ -122,6 +122,10 @@ export function textsOf(step: FlowStep): string[] {
       return [step.value]
     case 'notify_team':
       return [step.message]
+    case 'find_prospects':
+      return [step.newListName ?? '']
+    case 'create_sequence':
+      return [step.name, step.brief]
     default:
       return []
   }
@@ -140,6 +144,7 @@ function refsOf(step: FlowStep): string[] {
   if (step.kind === 'branch') refs.push(...conditionRefs(step.conditions))
   if (step.kind === 'switch' && stepOfKey(step.on)) refs.push(stepOfKey(step.on)!)
   if (step.kind === 'for_each' && step.source.kind === 'step') refs.push(step.source.stepId)
+  if (step.kind === 'enroll_sequence' && step.sequenceId.startsWith('step:')) refs.push(step.sequenceId.slice('step:'.length))
   return refs
 }
 
@@ -178,6 +183,10 @@ export function flowProblem(flow: FlowStep[]): string | null {
         problem = `${name}: only a Find prospects step gives people to go through.`
         return
       }
+      if (s.kind === 'enroll_sequence' && s.sequenceId === `step:${ref}` && target.kind !== 'create_sequence') {
+        problem = `${name}: only a Create a sequence step makes a sequence to add them to.`
+        return
+      }
     }
   })
   return problem
@@ -198,7 +207,10 @@ export interface ValueOption {
 export function valueOptions(flow: FlowStep[], stepId: string | null, customFields: Array<{ key: string; label: string }> = []): ValueOption[] {
   const n = numbering(flow)
   const person = [...BUILTIN_FIELDS, ...CONDITION_ONLY_FIELDS, ...customFields].map((f) => ({ key: f.key, label: f.label, group: 'Their details' }))
-  const trigger = [{ key: 'trigger.what', label: 'What happened', group: 'The trigger' }]
+  const trigger = [
+    { key: 'trigger.what', label: 'What happened', group: 'The trigger' },
+    { key: 'trigger.date', label: 'Today’s date', group: 'The trigger' },
+  ]
   const earlier = (availableAt(flow, stepId) ?? []).flatMap((s) => {
     const group = `${stepName(s, n.get(s.id))}`
     const outputs = isLogic(s) ? [] : (STEP_OUTPUTS[s.kind] ?? [])
