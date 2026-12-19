@@ -63,7 +63,7 @@ async function isUnknownFunction(res: Response): Promise<boolean> {
  * isn't from the app (a proxy's error page while the workspace restarts:
  * no content type, or a 502-504 that isn't the app's JSON), becomes
  * UNREACHABLE. A GET is tried again for up to READ_RETRY_MS first, as reads
- * change nothing; anything else is tried once.
+ * change nothing (its error then says it `waited`); anything else is tried once.
  */
 export async function workspaceFetch(input: RequestInfo | URL, init?: RequestInit, wait: (ms: number) => Promise<void> = pause): Promise<Response> {
   const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
@@ -73,11 +73,15 @@ export async function workspaceFetch(input: RequestInfo | URL, init?: RequestIni
     try {
       return await fetchOnce(input, init)
     } catch (err) {
-      if ((err as Error)?.message !== UNREACHABLE || init?.signal?.aborted || Date.now() + gap > until) throw err
+      if ((err as Error)?.message !== UNREACHABLE || init?.signal?.aborted) throw err
+      if (Date.now() + gap > until) throw Object.assign(err as Error, { waited: true })
       await wait(gap)
     }
   }
 }
+
+/** Whether asking again straight away is pointless: the page is out of date, or a read has already waited its 30 seconds. */
+export const isFinalError = (err: unknown) => (err as Error)?.message === APP_UPDATED || (err as { waited?: boolean })?.waited === true
 
 const viewOnlyFunctions = createMiddleware({ type: 'function' })
   .client(async ({ next }) => {

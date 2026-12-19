@@ -33,9 +33,12 @@ import { useContactColumns } from '../../../features/contacts/useContactColumns'
 import { CustomFieldInput } from '../../../features/contacts/components/CustomFieldInput'
 import type { ContactCustomValue } from '../../../features/contacts/contactFields'
 import { Select } from '../../../components/ui/Select'
+import { Button } from '../../../components/ui/Button'
+import { Notice } from '../../../components/ui/Notice'
 import { EnrollDialog } from '../../../features/sequences/components/EnrollDialog'
 import { confirmDialog } from '../../../components/ui/confirm'
 import { toast } from '../../../components/ui/toast'
+import { APP_UPDATED } from '../../../start'
 
 export const Route = createFileRoute('/marketing/contacts/')({
   // ?contact=<email> opens that contact (links from tasks and their reminders);
@@ -132,14 +135,14 @@ function ContactsPage() {
   const { data: personas = [] } = useQuery({ queryKey: queryKeys.prospects.personas(), queryFn: () => getPersonasFn() })
 
   // Fetch all contacts
-  const { data: allContactsData, isLoading: isLoadingAllContacts } = useQuery({
+  const allContactsQuery = useQuery({
     queryKey: queryKeys.email.contactsAll(),
     queryFn: () => contactsFn(),
     enabled: selectedListId === null,
   })
 
   // Fetch contacts for a specific list if selected
-  const { data: listContactsData, isLoading: isLoadingListContacts } = useQuery({
+  const listContactsQuery = useQuery({
     queryKey: queryKeys.email.contactsByList(selectedListId),
     queryFn: () => listContactsFn({ data: { listId: selectedListId! } }),
     enabled: selectedListId !== null,
@@ -148,11 +151,12 @@ function ContactsPage() {
   const lists = listsData?.lists || []
   
   // Decide which data source to use
-  const rawContacts = selectedListId !== null 
-    ? listContactsData?.contacts || [] 
-    : allContactsData?.contacts || []
+  const contactsQuery = selectedListId !== null ? listContactsQuery : allContactsQuery
+  const rawContacts = contactsQuery.data?.contacts || []
 
-  const isLoading = selectedListId !== null ? isLoadingListContacts : isLoadingAllContacts
+  const isLoading = contactsQuery.isLoading
+  // Nothing to show because they couldn't be read, which isn't the same as having none.
+  const loadError = contactsQuery.isError && !contactsQuery.data ? (contactsQuery.error as Error) : null
 
   // What can be filtered on: the built-in fields, with the values each has among these contacts, and the custom ones.
   const fields = useMemo(() => filterFields(contactFields, rawContacts, personas), [contactFields, rawContacts, personas])
@@ -623,6 +627,26 @@ function ContactsPage() {
 
       <ActiveFilters filters={filters} fields={fields} onChange={setFilters} />
 
+      {loadError ? (
+        <Notice
+          level="error"
+          title="Your contacts didn't load"
+          action={
+            loadError.message === APP_UPDATED ? (
+              <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>
+                Reload
+              </Button>
+            ) : (
+              <Button variant="secondary" size="sm" isLoading={contactsQuery.isRefetching} onClick={() => contactsQuery.refetch()}>
+                Try again
+              </Button>
+            )
+          }
+        >
+          Nothing has been lost. {loadError.message}
+        </Notice>
+      ) : (
+      <>
       {/* Contacts Count */}
       <div className="text-xs text-muted-foreground mb-4 font-medium">
         {isLoading
@@ -644,9 +668,6 @@ function ContactsPage() {
         selection={{ selected: selectedEmails, onChange: setSelectedEmails }}
         onAddColumn={() => setAddingColumn(true)}
       />
-      {addingColumn && <AddColumnDialog view="contacts" onClose={() => setAddingColumn(false)} />}
-      {choosingColumns && <ColumnPicker view="contacts" columns={columns} fields={contactFields} onClose={() => setChoosingColumns(false)} onAddColumn={() => setAddingColumn(true)} />}
-
       <Pagination
         totalItems={contacts.length}
         itemsPerPage={itemsPerPage}
@@ -654,6 +675,10 @@ function ContactsPage() {
         currentPage={currentPage}
         onPageChange={setCurrentPage}
       />
+      </>
+      )}
+      {addingColumn && <AddColumnDialog view="contacts" onClose={() => setAddingColumn(false)} />}
+      {choosingColumns && <ColumnPicker view="contacts" columns={columns} fields={contactFields} onClose={() => setChoosingColumns(false)} onAddColumn={() => setAddingColumn(true)} />}
     </div>
   )
 }

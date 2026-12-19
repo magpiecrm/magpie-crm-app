@@ -9,16 +9,20 @@ import { checkAuthFn } from '../server/functions/auth'
 const TTL_MS = 60_000
 let known: { signedIn: boolean; at: number } | null = null
 
-export async function isSignedIn(): Promise<boolean> {
+/**
+ * Whether someone's signed in, or null when the server couldn't say (it's
+ * restarting, or the line dropped). That isn't being signed out, so it's
+ * neither remembered nor a reason to send anyone to the login page.
+ */
+export async function isSignedIn(): Promise<boolean | null> {
   if (known && Date.now() - known.at < TTL_MS) return known.signedIn
-  let signedIn = false
   try {
-    signedIn = (await checkAuthFn()).isAuthenticated
+    const signedIn = (await checkAuthFn()).isAuthenticated
+    known = { signedIn, at: Date.now() }
+    return signedIn
   } catch {
-    // Treat an unreachable server as signed out; the login page says why.
+    return null
   }
-  known = { signedIn, at: Date.now() }
-  return signedIn
 }
 
 export function markSignedIn() {

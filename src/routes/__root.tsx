@@ -31,9 +31,11 @@ export const Route = createRootRouteWithContext<{
     // Public pages must never bounce respondents to the login screen.
     if (isPublicPath(location.pathname)) return
 
-    let isAuth = false
+    let isAuth: boolean | null = false
     if (typeof document !== 'undefined') {
       isAuth = await isSignedIn()
+      // The server couldn't say: carry on to the page, which says it couldn't load.
+      if (isAuth === null) return
     } else {
       try {
         const res = await checkAuthFn()

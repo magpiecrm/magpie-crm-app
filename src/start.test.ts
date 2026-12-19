@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'fs'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OTHER_SITE_REFUSED, ownPagesRoute } from './ownPages'
-import { APP_UPDATED, UNREACHABLE, startInstance, workspaceFetch } from './start'
+import { APP_UPDATED, UNREACHABLE, isFinalError, startInstance, workspaceFetch } from './start'
 
 const reply = (status: number, type: string | null) =>
   new Response(status === 204 ? null : 'x', { status, headers: type ? { 'content-type': type } : {} })
@@ -155,6 +155,10 @@ describe('workspaceFetch', () => {
     await expect(workspaceFetch('/_serverFn/x', undefined, wait)).rejects.toThrow(UNREACHABLE)
     expect(now).toBeLessThanOrEqual(30_000)
     expect(now).toBeGreaterThan(20_000)
+    // So React Query doesn't put it through the same wait three more times.
+    const gaveUp = await workspaceFetch('/_serverFn/x', undefined, wait).catch((err) => err)
+    expect(isFinalError(gaveUp)).toBe(true)
+    expect(isFinalError(await workspaceFetch('/_serverFn/x', POST).catch((err) => err))).toBe(false)
   })
 
   it("says the app was updated when the server doesn't have the function a page calls", async () => {
