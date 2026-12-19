@@ -132,9 +132,10 @@ test('an automation finds people from a described persona into a new list, write
             companySizes: ['11-50'],
             country: '',
             keyword: '',
-            people: 'Their heads of marketing.',
+            people: 'Their founders.',
             // A search carries on from where the last one with these filters stopped, so this runs once on a fresh stack.
-            titles: ['Growth Lead'],
+            // Not a title the prospect search journeys save: whoever is saved here has had their email looked up.
+            titles: ['Founder'],
             seniorities: [],
             name: persona,
           },
@@ -150,7 +151,7 @@ test('an automation finds people from a described persona into a new list, write
   // Step 1 searches for a description in words, saved as a persona, into a list of its own.
   await page.getByRole('button', { name: 'Step 1: Find prospects' }).click()
   const find = page.getByRole('dialog', { name: '1. Find prospects' })
-  await find.getByRole('textbox', { name: /describe who you want/i }).fill('Heads of marketing at small UK software companies')
+  await find.getByRole('textbox', { name: /describe who you want/i }).fill('Founders of small UK software companies')
   await find.getByRole('button', { name: 'Make a persona' }).click()
   await expect(find.getByRole('textbox', { name: /describe who you want/i })).toHaveCount(0)
   await expect(find.getByRole('combobox', { name: 'Who' })).toContainText(persona)
