@@ -15,16 +15,18 @@ const sent: Sent[] = []
 vi.mock('../nodemailer', () => ({
   sendMail: vi.fn(async (msg: Sent) => {
     sent.push(msg)
+    inflightDuringSend.push((db.data.automation_inflight ?? []).length)
     return { messageId: 'provider-id' }
   }),
 }))
+const inflightDuringSend: number[] = []
 const notices: string[] = []
 vi.mock('../notify', () => ({ notify: (type: string, message: string) => notices.push(`${type}: ${message}`) }))
 
 const { db } = await import('../db')
 const { automations } = await import('.')
 const { emitAutomationEvent, listenForContactChanges, MAX_CHAIN } = await import('./events')
-const { runAutomationJobs, runDueSchedules } = await import('./engine')
+const { runAutomationJobs, runDueSchedules, recoverCutOffRuns } = await import('./engine')
 const { nextScheduledRun, zonedTime } = await import('./schedule')
 const { postWebhook } = await import('./webhook')
 const { createList, createContact, deleteContacts } = await import('../emailService')
@@ -47,6 +49,7 @@ function reset() {
     d.automation_jobs = []
     d.automation_runs = []
     d.automation_states = {}
+    d.automation_inflight = []
     d.contacts = []
     d.list_contacts = []
     d.lists = []
@@ -56,6 +59,7 @@ function reset() {
   })
   sent.length = 0
   notices.length = 0
+  inflightDuringSend.length = 0
 }
 
 let ids = 0
@@ -222,6 +226,53 @@ describe('deals', () => {
     await runAutomationJobs()
     expect(db.data.deals!.map((d) => [d.name, d.value, d.contact_emails])).toEqual([['Kite Ltd', 50000, ['k@example.com']]])
     expect(runsOf(a.id).map((r) => r.steps[0].outcome)).toEqual(['skipped', 'done'])
+  })
+})
+
+describe('a restart part-way', () => {
+  it('notes the thread it is working on, and clears it when the thread is done', async () => {
+    make({ trigger: { kind: 'contact_added' }, actions: [{ kind: 'send_email', subject: 'Hi', body: 'Hello', templateId: null, senderId: 1 }] })
+    db.upsertContact('r@example.com', {}, { create: true })
+    await runAutomationJobs()
+    expect(sent).toHaveLength(1)
+    expect(inflightDuringSend).toEqual([1])
+    expect(db.data.automation_inflight).toEqual([])
+  })
+
+  it('ends a run the server was in the middle of when it stopped, and tells the team', async () => {
+    const a = make({ trigger: { kind: 'contact_added' }, actions: [{ kind: 'wait', amount: 1, unit: 'days' }, { kind: 'notify_team', message: 'Later' }] })
+    db.upsertContact('c@example.com', {}, { create: true })
+    await runAutomationJobs()
+    expect(runsOf(a.id)[0].status).toBe('waiting')
+    // The thread was taken off the queue, and the server stopped before it finished.
+    const [job] = db.data.automation_jobs!.splice(0, 1)
+    db.mutate((d) => {
+      d.automation_inflight = [{ job_id: job.id, run_id: job.run_id, automation_id: job.automation_id }]
+    })
+
+    expect(await recoverCutOffRuns()).toBe(1)
+    const run = runsOf(a.id)[0]
+    expect(run.status).toBe('failed')
+    expect(run.finished_at).not.toBeNull()
+    expect(run.steps.at(-1)?.detail).toMatch(/restarted while this run was working/)
+    expect(db.data.automation_inflight).toEqual([])
+    expect(db.data.automation_states?.[run.id]).toBeUndefined()
+    expect(notices.some((n) => n.startsWith('automation: "Test" stopped'))).toBe(true)
+    // Nothing is done twice: once recovered, there is nothing more to recover.
+    expect(await recoverCutOffRuns()).toBe(0)
+  })
+
+  it('leaves alone a run that had already finished', async () => {
+    const a = make({ trigger: { kind: 'contact_added' }, actions: [{ kind: 'notify_team', message: 'Now' }] })
+    db.upsertContact('d@example.com', {}, { create: true })
+    await runAutomationJobs()
+    const run = runsOf(a.id)[0]
+    expect(run.status).toBe('done')
+    db.mutate((d) => {
+      d.automation_inflight = [{ job_id: 'old', run_id: run.id, automation_id: a.id }]
+    })
+    expect(await recoverCutOffRuns()).toBe(0)
+    expect(runsOf(a.id)[0].status).toBe('done')
   })
 })
 

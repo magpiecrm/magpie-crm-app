@@ -478,6 +478,8 @@ export interface DbSchema {
   automation_runs?: AutomationRun[]
   /** Runs under way, by run id: their flow as it was, what their steps did, their joins. Gone when the run ends. */
   automation_states?: Record<string, AutomationRunState>
+  /** Threads taken off the queue and being worked on. Cleared when each finishes: any left at start-up were cut off by a restart (engine.ts `recoverCutOffRuns`). */
+  automation_inflight?: Array<{ job_id: string; run_id: string; automation_id: string }>
 }
 
 export interface ProspectingSettingsRecord {

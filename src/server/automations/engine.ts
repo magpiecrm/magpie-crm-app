@@ -383,8 +383,39 @@ function takeDue(lane: 'fast' | 'slow', now: Date): AutomationJob | null {
   }
   if (best < 0) return null
   const [job] = jobs.splice(best, 1)
+  // Noted in the same save that takes it off the queue: a restart before it finishes leaves this line behind.
+  ;(db.data.automation_inflight ??= []).push({ job_id: job.id, run_id: job.run_id, automation_id: job.automation_id })
   db.mutate(() => {})
   return job
+}
+
+const CUT_OFF = 'The server restarted while this run was working, so it stopped. The step it was on may or may not have finished: check, and run it again if you need to.'
+
+/**
+ * Ends the runs a restart cut off. A thread is taken off the queue before it moves, so one the server was
+ * working on when it stopped is nowhere else: its run would show as running for good. Called once, as the
+ * server starts doing automations' work again.
+ */
+export async function recoverCutOffRuns(clock: () => Date = () => new Date()): Promise<number> {
+  const cut = db.data.automation_inflight ?? []
+  if (!cut.length) return 0
+  const now = clock()
+  const ended = new Set<string>()
+  db.mutate(() => {
+    db.data.automation_inflight = []
+    for (const c of cut) {
+      const run = runOf(c.run_id)
+      if (!run || run.finished_at) continue
+      logLine(run, { action: 'conditions', outcome: 'failed', detail: CUT_OFF }, now)
+      endRun(run, 'failed', now)
+      ended.add(c.automation_id)
+    }
+  })
+  for (const id of ended) {
+    const a = (db.data.automations ?? []).find((x) => x.id === id)
+    if (a) await tellFailure(a, 'a restart cut a run off, so it stopped. Its log says where.', now)
+  }
+  return ended.size
 }
 
 async function runLane(lane: 'fast' | 'slow', clock: () => Date) {
@@ -403,6 +434,10 @@ async function runLane(lane: 'fast' | 'slow', clock: () => Date) {
         console.error(`[Automations] A run of ${job.automation_id} failed:`, err)
         const run = runOf(job.run_id)
         if (run && !run.finished_at) db.mutate(() => endRun(run, 'failed', clock()))
+      } finally {
+        db.mutate(() => {
+          db.data.automation_inflight = (db.data.automation_inflight ?? []).filter((x) => x.job_id !== job.id)
+        })
       }
     }
   } finally {
@@ -412,6 +447,11 @@ async function runLane(lane: 'fast' | 'slow', clock: () => Date) {
 
 /** Runs what's due in both lanes; the slow lane isn't waited for. */
 export async function runAutomationJobs(clock: () => Date = () => new Date()) {
+  // Before any lane takes a thread, so what's left in flight can only be from before this start.
+  if (!g.__automationRecovered) {
+    g.__automationRecovered = true
+    await recoverCutOffRuns(clock)
+  }
   if ((db.data.automation_jobs ?? []).some((j) => j.lane === 'slow')) {
     void runLane('slow', clock).catch((err) => console.error('[Automations] Prospect search lane failed:', err))
   }
