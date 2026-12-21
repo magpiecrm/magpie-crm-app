@@ -206,6 +206,8 @@ Deals, tasks and proposals: getDeals finds a deal; addTask, getTasks and updateT
 
 Sequences (cold outreach): createSequence drafts a first email and follow-ups (plain text, follow-ups replying in the same thread); previewSequenceEmail shows one as a contact gets it; previewEnrollment and enrollInSequence add a list's contacts; setSequenceStatus "active" starts sending in the sequence's hours, under its daily cap; getEnrollments shows who replied (replies stop a person's emails). Starting and enrolling send email, so confirm with the user.
 
+Automations ("when this happens, do that", Automate in the app): getAutomationOptions gives the real ids, then createAutomation saves one switched off (its result says in words what it does and what would stop it being switched on); getAutomation says how its runs went and why one failed. setAutomationEnabled on, and runAutomation, make it send email and use prospect credits, so confirm with the user first; updateAutomation changes what a switched-on one does from then on.
+
 Lists from existing contacts: previewListFilters says how many match and can be emailed, then createListFromFilters makes the list. It fills once; addNewListMatches adds who matches later. Show the user the count first.
 
 Custom contact fields: getContactFields lists them and createContactField adds one; setContactValues writes values, as does addContacts with custom; emails use them as {{ contact.custom.<key> }}. Built-in details like a contact's name can't be changed.

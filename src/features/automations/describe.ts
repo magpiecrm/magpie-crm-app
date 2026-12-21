@@ -1,10 +1,10 @@
 // Automations in words, for the list, the run log and the editor's summary.
 
-import type { automationOptionsFn } from '../../server/functions'
+import type { automationOptions } from '../../server/automations/options'
 import { ACTION_LABELS, STEP_LABELS, TRIGGER_LABELS, type AutomationAction, type AutomationCondition, type AutomationTrigger, type FlowStep, type RunStatus } from './types'
 import { valueOptions } from './flow'
 
-export type AutomationOptions = Awaited<ReturnType<typeof automationOptionsFn>>
+export type AutomationOptions = Awaited<ReturnType<typeof automationOptions>>
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const pad = (n: number) => String(n).padStart(2, '0')
