@@ -63,6 +63,12 @@ const TOOL_INVALIDATIONS: Record<string, Array<readonly unknown[]>> = {
   updateSavedTemplate: [queryKeys.templates.list()],
   duplicateSavedTemplate: [queryKeys.templates.list()],
   deleteSavedTemplate: [queryKeys.templates.list()],
+  // Automations: the list, each one's page and editor, its runs (all under ['automations']). An open editor
+  // starts again from what changed if it has no edits of its own, and says so if it has.
+  createAutomation: [queryKeys.automations.list()],
+  updateAutomation: [queryKeys.automations.list()],
+  setAutomationEnabled: [queryKeys.automations.list()],
+  runAutomation: [queryKeys.automations.list()],
   // Tasks and proposals: every sales query (deals' timelines show them too).
   addTask: [['sales']],
   updateTask: [['sales']],

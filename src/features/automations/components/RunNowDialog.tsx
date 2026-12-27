@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Button } from '../../../components/ui/Button'
 import { Dialog, DialogBody, DialogFooter } from '../../../components/ui/Dialog'
@@ -28,10 +28,15 @@ export function RunNowDialog({
   const [who, setWho] = useState<Who>('list')
   const [listId, setListId] = useState('')
   const [email, setEmail] = useState('')
+  // A second click before the first has shown as running would start the run twice.
+  const started = useRef(false)
   const run = useMutation({
     mutationFn: () =>
       runAutomationFn({ data: { id, ...(who === 'list' ? { listId: Number(listId) } : who === 'contact' ? { email: email.trim() } : {}) } }),
     onSuccess: (r) => onDone(r),
+    onError: () => {
+      started.current = false
+    },
   })
   const ready = who === 'nobody' || (who === 'list' ? Boolean(listId) : /\S+@\S+/.test(email))
   return (
@@ -39,7 +44,9 @@ export function RunNowDialog({
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          if (ready) run.mutate()
+          if (!ready || started.current) return
+          started.current = true
+          run.mutate()
         }}
         className="flex min-h-0 flex-col"
       >

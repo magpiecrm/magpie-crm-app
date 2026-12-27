@@ -38,12 +38,21 @@ export function triggerMatches(t: AutomationTrigger, e: AutomationEvent): boolea
   }
 }
 
-/** Keeps the run log to the newest RUNS_KEPT, none older than RUN_DAYS (runs still going stay). */
+/**
+ * Keeps the run log to the newest RUNS_KEPT finished runs, none older than RUN_DAYS. A run still going is
+ * never dropped, however many there are: it's the engine's only record of whether its conditions were
+ * checked, and a big run's people are all queued before the first finishes.
+ */
 export function trimRuns(runs: AutomationRun[], now = new Date()): AutomationRun[] {
   const since = new Date(now.getTime() - RUN_DAYS * 86_400_000).toISOString()
   const kept = runs.filter((r) => r.finished_at === null || r.started_at >= since)
-  return kept.length > RUNS_KEPT ? kept.slice(kept.length - RUNS_KEPT) : kept
+  let over = kept.filter((r) => r.finished_at !== null).length - RUNS_KEPT
+  if (over <= 0) return kept
+  return kept.filter((r) => r.finished_at === null || over-- <= 0)
 }
+
+/** How long the log was after the last trim, so a queue of runs still going isn't gone through again for each new one. */
+let lengthAfterTrim = 0
 
 let kickTimer: ReturnType<typeof setTimeout> | null = null
 /** Runs the queue soon: a moment after the last thing that added to it, so a burst is one pass. */
@@ -94,7 +103,10 @@ function queueRun(a: Automation, event: AutomationEvent, chain: string[], now: D
   const runs = (db.data.automation_runs ??= [])
   runs.push(run)
   // Trimmed now and then rather than on every run, so a big import doesn't copy the log each time.
-  if (runs.length > RUNS_KEPT + 100 || runs[0].started_at < new Date(now.getTime() - RUN_DAYS * 86_400_000).toISOString()) db.data.automation_runs = trimRuns(runs, now)
+  if (runs.length > Math.max(RUNS_KEPT, lengthAfterTrim) + 100 || runs[0].started_at < new Date(now.getTime() - RUN_DAYS * 86_400_000).toISOString()) {
+    db.data.automation_runs = trimRuns(runs, now)
+    lengthAfterTrim = db.data.automation_runs.length
+  }
   ;(db.data.automation_jobs ??= []).push(job)
   return true
 }

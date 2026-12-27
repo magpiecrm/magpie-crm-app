@@ -23,7 +23,8 @@ export function stepGaps(step: FlowStep): string[] {
     case 'create_task':
       return step.body.trim() ? [] : ['Needs the task']
     case 'create_deal':
-      return step.pipelineId ? [] : ['Choose a pipeline']
+      // No pipeline is "the first pipeline", which is a choice.
+      return []
     case 'move_deal':
       return step.pipelineId && step.stageId ? [] : ['Choose a stage']
     case 'update_field':

@@ -371,6 +371,12 @@ export async function runJob(job: AutomationJob, lane: 'fast' | 'slow', clock: (
   }
 }
 
+/**
+ * Gives the server's other work a turn. A thread does its steps and saves the whole data file after each, all
+ * without waiting on anything, so a long queue would otherwise hold every request off for the length of a pass.
+ */
+const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 2))
+
 /** Takes the next due thread in a lane off the queue (saved), or null. */
 function takeDue(lane: 'fast' | 'slow', now: Date): AutomationJob | null {
   const at = now.toISOString()
@@ -439,6 +445,7 @@ async function runLane(lane: 'fast' | 'slow', clock: () => Date) {
           db.data.automation_inflight = (db.data.automation_inflight ?? []).filter((x) => x.job_id !== job.id)
         })
       }
+      await breathe()
     }
   } finally {
     g[flag] = false

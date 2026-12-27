@@ -33,6 +33,11 @@ export const DAILY_USAGE_DAYS = 400
 /** How long a read-only session for the host's staff lasts (`view_sessions`). */
 export const VIEW_SESSION_SECONDS = 60 * 60
 
+/** The id for a new list: above every list there is, and above any that was deleted (`list_id_floor`). */
+export function nextListId(data: Pick<DbSchema, 'lists' | 'list_id_floor'>): number {
+  return Math.max(data.list_id_floor ?? 0, ...data.lists.map((l) => Number(l.id))) + 1
+}
+
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex')
   const hash = crypto.scryptSync(password, salt, 64).toString('hex')
@@ -480,6 +485,8 @@ export interface DbSchema {
   automation_states?: Record<string, AutomationRunState>
   /** Threads taken off the queue and being worked on. Cleared when each finishes: any left at start-up were cut off by a restart (engine.ts `recoverCutOffRuns`). */
   automation_inflight?: Array<{ job_id: string; run_id: string; automation_id: string }>
+  /** The highest list id any list has had, once one was deleted: the next list is numbered above it, so it can't inherit what pointed at the old one. */
+  list_id_floor?: number
 }
 
 export interface ProspectingSettingsRecord {
@@ -1384,7 +1391,7 @@ class JsonDb {
       this.lastInsertId = id
       this.save()
     } else if (cleanSql.startsWith('INSERT INTO lists')) {
-      const id = this.data.lists.length > 0 ? Math.max(...this.data.lists.map(l => l.id)) + 1 : 1
+      const id = nextListId(this.data)
       this.data.lists.push({ id, name: params[0], created_at: params[1] })
       this.lastInsertId = id
       this.save()
@@ -1936,6 +1943,7 @@ class JsonDb {
     return true
   }
 
+  /** Who it was made for is left to the caller to check (an automation may use it). */
   deletePersona(id: string) {
     if (!this.data.personas) return
     this.data.personas = this.data.personas.filter(p => p.id !== id)

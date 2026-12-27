@@ -4,6 +4,7 @@ import { writeCustomValues } from './contactFieldValues'
 import { sendMail } from './nodemailer'
 import { encryptToken } from './crypto'
 import { notify } from './notify'
+import { automationsUsingList } from './automations/usage'
 import { getAppUrl } from './appUrl'
 import { normalizeHref } from '../features/email-builder/utils/html'
 import { expandSurveyPlaceholders, referencedSurveyIds } from './surveyLinks'
@@ -158,6 +159,7 @@ function whatNeedsList(listId: number): string[] {
     ...(db.data.forms ?? []).filter((f) => Number(f.list_id) === listId).map((f) => `form "${f.name}"`),
     ...(db.data.surveys ?? []).filter((s) => Number(s.settings.listId) === listId).map((s) => `survey "${s.name}"`),
     ...campaigns.map((c) => `${c.status === 'sent' ? 'held' : c.status} campaign "${c.name}"`),
+    ...automationsUsingList(listId).map((name) => `automation "${name}"`),
   ]
 }
 
@@ -175,6 +177,8 @@ export async function deleteList(listId: number) {
     throw new Error(`This list is still in use: ${shown}${more}. Move them to another list or delete them first.`)
   }
   db.mutate((data) => {
+    // Ids are never given out again: automations, and runs under way, keep bare list ids.
+    data.list_id_floor = Math.max(data.list_id_floor ?? 0, ...data.lists.map((l) => Number(l.id)))
     data.lists = data.lists.filter((l) => l.id !== id)
     data.list_contacts = data.list_contacts.filter((lc) => Number(lc.list_id) !== id)
     // A new list can be given this id, and a copy of a sent campaign would send to it.

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, X, Zap, type LucideIcon } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { INPUT_CLASS } from '../../../components/ui/Field'
@@ -54,6 +54,25 @@ export function AutomationEditor({
   onCancel?: () => void
 }) {
   const [draft, setDraft] = useState<AutomationInputData>(initial)
+  // What this draft started from. If what's saved changes meanwhile (the copilot, or someone else, edited it), a draft with
+  // nothing of the person's own in it starts again from that; one with edits warns, since saving would write over the change.
+  const initialJson = JSON.stringify(initial)
+  const [baseJson, setBaseJson] = useState(initialJson)
+  const dirty = JSON.stringify(draft) !== baseJson
+  const changedElsewhere = initialJson !== baseJson
+  useEffect(() => {
+    if (initialJson !== baseJson && !dirty) {
+      setDraft(initial)
+      setBaseJson(initialJson)
+      setSelected(null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialJson])
+  // A second click or Enter before the first save has shown as saving doesn't save a second time.
+  const submitted = useRef(false)
+  useEffect(() => {
+    if (!saving) submitted.current = false
+  }, [saving])
   const [selected, setSelected] = useState<string | null>(null)
   const [adding, setAdding] = useState<{ list: string; index: number } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -73,7 +92,6 @@ export function AutomationEditor({
   const personal = personalStepsOutsideLoops(flow, (s) => !isLogic(s) && NEEDS_CONTACT.has(s.kind as never))
   const n = numbering(flow)
   const wide = useIsWide()
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
   const needSetup = allSteps(flow).filter((x) => stepGap(x)).length
 
   /** Where a new step will go, in words: after which step, or at the start of which path. */
@@ -177,9 +195,13 @@ export function AutomationEditor({
     <form
       onSubmit={(e) => {
         e.preventDefault()
+        if (saving || submitted.current) return
         const p = flowProblem(flow)
         if (p) setProblem(p)
-        else onSubmit(draft)
+        else {
+          submitted.current = true
+          onSubmit(draft)
+        }
       }}
     >
       <div className={panel && wide ? 'grid grid-cols-[minmax(0,1fr)_26rem] items-start gap-5' : ''}>
@@ -194,7 +216,14 @@ export function AutomationEditor({
             <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
               {(problem ?? error) && <p className="text-[13px] text-destructive">{problem ?? error}</p>}
               {onCancel && (
-                <Button type="button" variant="secondary" onClick={onCancel}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={async () => {
+                    if (dirty && !(await confirmDialog({ title: 'Leave without saving?', message: 'The changes you made here will be lost.', confirmLabel: 'Leave', tone: 'danger' }))) return
+                    onCancel()
+                  }}
+                >
                   Cancel
                 </Button>
               )}
@@ -203,6 +232,25 @@ export function AutomationEditor({
               </Button>
             </div>
           </div>
+
+          {changedElsewhere && dirty && (
+            <Notice level="warning">
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                This automation was changed while you were editing it. Saving will write over that change.
+                <button
+                  type="button"
+                  className="underline underline-offset-2"
+                  onClick={() => {
+                    setDraft(initial)
+                    setBaseJson(initialJson)
+                    setSelected(null)
+                  }}
+                >
+                  Start again from the latest
+                </button>
+              </span>
+            </Notice>
+          )}
 
           <section aria-label="Flow">
             <FlowCanvas

@@ -25,7 +25,9 @@ vi.mock('../notify', () => ({ notify: (type: string, message: string) => notices
 
 const { db } = await import('../db')
 const { automations } = await import('.')
-const { emitAutomationEvent, listenForContactChanges, MAX_CHAIN } = await import('./events')
+const { emitAutomationEvent, listenForContactChanges, MAX_CHAIN, queueAutomationFor, trimRuns } = await import('./events')
+const { personasUsedBy } = await import('./usage')
+const { deleteList } = await import('../emailService')
 const { runAutomationJobs, runDueSchedules, recoverCutOffRuns } = await import('./engine')
 const { nextScheduledRun, zonedTime } = await import('./schedule')
 const { postWebhook } = await import('./webhook')
@@ -533,5 +535,74 @@ describe('webhooks', () => {
     expect(calls).toEqual([{ url: 'https://hooks.example.com/x', body: '{"a":1}' }])
     const moved = await postWebhook('https://hooks.example.com/x', {}, { resolve: resolvePublic, fetchImpl: (async () => new Response(null, { status: 302, headers: { location: 'https://elsewhere.example/' } })) as any })
     expect(moved.ok).toBe(false)
+  })
+})
+
+describe('a big queue', () => {
+  const emails = (n: number) => Array.from({ length: n }, (_, i) => `p${i}@example.com`)
+
+  it("keeps every run that hasn't finished, however many, so its conditions are still checked", async () => {
+    const { id: listId } = await createList('Nobody')
+    const a = make({ trigger: { kind: 'manual' }, conditions: [{ kind: 'in_list', listId }], actions: [{ kind: 'notify_team', message: 'hello' }] })
+    const queued = queueAutomationFor(db.data.automations!.find((x) => x.id === a.id)!, emails(2150), 'By hand', new Date(), { byHand: true })
+    expect(queued).toBe(2150)
+    expect(db.data.automation_runs!.filter((r) => r.automation_id === a.id)).toHaveLength(2150)
+    // Let only the oldest few run: they were the ones that used to be trimmed away and made again as already started.
+    const due = db.data.automation_jobs!.map((j) => j.id)
+    const first = new Set(due.slice(0, 5))
+    const later = new Date(Date.now() + 3_600_000).toISOString()
+    for (const j of db.data.automation_jobs!) if (!first.has(j.id)) j.due_at = later
+    await runAutomationJobs()
+    const done = db.data.automation_runs!.filter((r) => r.finished_at)
+    expect(done).toHaveLength(5)
+    expect(done.every((r) => r.status === 'skipped')).toBe(true)
+    expect(notices).toHaveLength(0)
+    expect(db.data.automations!.find((x) => x.id === a.id)!.runs).toBe(5)
+  }, 60_000)
+
+  it('trims finished runs to the newest, never one still going', () => {
+    const run = (n: number, finished: boolean) => ({ id: `r${n}`, automation_id: 'a', contact_email: null, trigger: '', started_at: new Date(Date.now() - (5000 - n) * 1000).toISOString(), finished_at: finished ? new Date().toISOString() : null, status: finished ? 'done' : 'queued', steps: [] }) as any
+    const runs = [...Array.from({ length: 2500 }, (_, i) => run(i, i % 5 !== 0)), ...Array.from({ length: 100 }, (_, i) => run(3000 + i, true))]
+    const kept = trimRuns(runs)
+    expect(kept.filter((r) => !r.finished_at)).toHaveLength(500)
+    expect(kept.filter((r) => r.finished_at)).toHaveLength(2000)
+    // The newest finished ones are the ones kept.
+    expect(kept.some((r) => r.id === 'r3099')).toBe(true)
+    expect(kept.some((r) => r.id === 'r1')).toBe(false)
+  })
+
+  it("lets the server's other work in between threads", async () => {
+    make({ trigger: { kind: 'manual' }, actions: [{ kind: 'notify_team', message: 'hello' }] })
+    queueAutomationFor(db.data.automations![0], emails(40), 'By hand', new Date(), { byHand: true })
+    let doneWhenOtherWorkRan = -1
+    setTimeout(() => {
+      doneWhenOtherWorkRan = db.data.automation_runs!.filter((r) => r.finished_at).length
+    }, 0)
+    await runAutomationJobs()
+    expect(db.data.automation_runs!.filter((r) => r.finished_at)).toHaveLength(40)
+    expect(doneWhenOtherWorkRan).toBeGreaterThanOrEqual(0)
+    expect(doneWhenOtherWorkRan).toBeLessThan(10)
+  }, 60_000)
+})
+
+describe('lists and personas an automation uses', () => {
+  it("refuses to delete a list an automation uses, and never hands its number to a new list", async () => {
+    await createList('Everyone')
+    const { id: used } = await createList('Used')
+    const { id: spare } = await createList('Spare')
+    make({ name: 'Uses it', trigger: { kind: 'added_to_list', listId: used }, actions: [{ kind: 'notify_team', message: 'hi' }] })
+    await expect(deleteList(used)).rejects.toThrow('automation "Uses it"')
+    await deleteList(spare)
+    const { id: next } = await createList('New')
+    expect(next).toBeGreaterThan(spare)
+    expect(db.data.lists.some((l) => l.id === spare)).toBe(false)
+  })
+
+  it('finds the personas its steps use, inside branches too', () => {
+    const flow = [
+      { id: 'a', kind: 'branch', match: 'all', conditions: [], yes: [{ id: 'b', kind: 'find_prospects', personaId: 'p1', titles: [], country: '', keyword: '', count: 5, listId: 0, newListName: 'x' }], no: [] },
+      { id: 'c', kind: 'create_sequence', name: 'S', personaId: null, brief: 'b', senderId: null, emails: 3 },
+    ] as any
+    expect(personasUsedBy({ flow })).toEqual(['p1'])
   })
 })

@@ -5,6 +5,7 @@ import { Copy, MoreHorizontal, Trash2 } from 'lucide-react'
 import { queryKeys } from '../../../queryKeys'
 import { createPersonaFn, deletePersonaFn, getPersonaFn, updatePersonaFn } from '../../../server/functions'
 import { Button } from '../../../components/ui/Button'
+import { toast } from '../../../components/ui/toast'
 import { PersonaForm, type AfterSave, type PersonaFormValues } from '../../../features/prospects/components/PersonaForm'
 
 export const Route = createFileRoute('/collection/personas/$personaId')({
@@ -95,6 +96,7 @@ function EditPersonaPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.prospects.personas() })
       navigate({ to: '/collection/personas' })
     },
+    onError: (err) => toast.error("Couldn't delete the persona", { description: err instanceof Error ? err.message : undefined }),
   })
 
   if (isLoading) {

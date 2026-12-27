@@ -22,6 +22,22 @@ async function resolveAutomationId(ref: string): Promise<string> {
   throw new Error(`No automation matches "${ref}". Call getAutomations for real ids.`)
 }
 
+/**
+ * The editor words a problem for someone looking at it ("Choose a list"); the copilot has no screen, so a problem
+ * about a missing choice says where the choices are.
+ */
+async function forModel<T>(run: () => T | Promise<T>): Promise<T> {
+  try {
+    return await run()
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    if (/\b(choose|needs a list|give it a|say what|name the)\b|any more\./i.test(message)) {
+      throw new Error(`${message} Look up the ids to use with getAutomationOptions and put them in the step; nothing was saved.`)
+    }
+    throw err
+  }
+}
+
 const automationRef = z.string().describe('An automation id from getAutomations, or its name.')
 
 const FLOW_GUIDE = `An automation is a trigger, optional conditions, and a flow of steps done top to bottom for the person it started for. Call getAutomationOptions first for real ids (lists, forms, surveys, sequences, pipelines, templates, senders, personas); never guess one.
@@ -122,7 +138,7 @@ export const automationTools = [
     target: 'server',
     handler: async ({ name, trigger, conditions, flow, onceForEachPerson: once }) => {
       const { automations } = await import('../../automations')
-      const a = automations.create({ name, trigger, conditions: conditions ?? [], flow, once_per_contact: once ?? true }, null)
+      const a = await forModel(() => automations.create({ name, trigger, conditions: conditions ?? [], flow, once_per_contact: once ?? true }, null))
       return describeOne(a.id)
     },
   }),
@@ -144,13 +160,15 @@ export const automationTools = [
       const { automations } = await import('../../automations')
       const realId = await resolveAutomationId(id)
       const { automation: a } = automations.get(realId)
-      automations.update(realId, {
-        name: name ?? a.name,
-        trigger: trigger ?? a.trigger,
-        conditions: conditions ?? a.conditions,
-        flow: flow ?? a.flow,
-        once_per_contact: once ?? a.once_per_contact,
-      })
+      await forModel(() =>
+        automations.update(realId, {
+          name: name ?? a.name,
+          trigger: trigger ?? a.trigger,
+          conditions: conditions ?? a.conditions,
+          flow: flow ?? a.flow,
+          once_per_contact: once ?? a.once_per_contact,
+        }),
+      )
       return describeOne(realId)
     },
   }),
@@ -165,7 +183,7 @@ export const automationTools = [
     handler: async ({ id, enabled }) => {
       const { automations } = await import('../../automations')
       const realId = await resolveAutomationId(id)
-      automations.setEnabled(realId, enabled)
+      await forModel(() => automations.setEnabled(realId, enabled))
       return describeOne(realId)
     },
   }),
