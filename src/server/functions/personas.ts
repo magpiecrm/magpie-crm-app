@@ -51,6 +51,9 @@ export const deletePersonaFn = createServerFn({ method: 'POST' })
     const { requireAuth } = await import('../auth.server')
     const { db } = await import('../db')
     await requireAuth()
+    const { automationsUsingPersona } = await import('../automations/usage')
+    const used = automationsUsingPersona(data.id)
+    if (used.length) throw new Error(`An automation still uses this persona: ${used.slice(0, 3).map((n) => `"${n}"`).join(', ')}${used.length > 3 ? ` and ${used.length - 3} more` : ''}. Change it there first.`)
     db.deletePersona(data.id)
     return { success: true }
   })
@@ -150,4 +153,22 @@ export const dismissPersonaDraftFn = createServerFn({ method: 'POST' })
     const { clearAiRun } = await import('../prospecting/aiRuns')
     clearAiRun('personas', data.id)
     return { success: true }
+  })
+
+const wordsInput = z.object({ description: z.string().trim().min(1, 'Describe who you want to reach').max(1000) })
+
+/**
+ * A persona made by the AI from a description in words, for an automation's Find prospects step
+ * (prospecting/icpDraft.ts). It's saved like any persona, so the same filters serve every run.
+ */
+export const personaFromWordsFn = createServerFn({ method: 'POST' })
+  .inputValidator((d: z.input<typeof wordsInput>) => wordsInput.parse(d))
+  .handler(async ({ data }) => {
+    const { requireAuth } = await import('../auth.server')
+    const { db } = await import('../db')
+    await requireAuth()
+    const { personaFromWords } = await import('../prospecting/icpDraft')
+    const persona = await personaFromWords(data.description)
+    const id = db.addPersona({ ...persona, painPoints: '', valueProp: '' })
+    return { id, name: persona.name, criteria: persona.criteria }
   })

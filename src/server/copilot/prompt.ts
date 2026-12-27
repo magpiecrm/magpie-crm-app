@@ -144,6 +144,8 @@ function renderContext(state: CopilotClientState): string {
   }
   const sequenceId = state.route?.match(/^\/sales\/sequences\/([\w-]+)/)?.[1]
   if (sequenceId) lines.push(`- The user is looking at the sequence with id ${sequenceId}: getSequence reads it.`)
+  const automationId = state.route?.match(/^\/sales\/automations\/([\w-]+)/)?.[1]
+  if (automationId && automationId !== 'new') lines.push(`- The user is looking at the automation with id ${automationId}: getAutomation reads it.`)
   if (state.route?.startsWith('/sales/proposals/')) {
     lines.push(
       "- The builder is open on a PROPOSAL, not an email: a web page the client opens from a private link, with a form to accept it added below the design. It needs no unsubscribe footer. Write it as a proposal: their situation, what you'll do, the price, next steps.",

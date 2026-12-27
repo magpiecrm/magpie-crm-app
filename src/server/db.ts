@@ -20,6 +20,8 @@ import type { Allowance } from './allowance'
 import type { SendingDomain } from './sendingDomains'
 import type { SuppressionKind } from './prospecting/suppressionHash'
 import { automatedClicks, automatedOpens, type ClickEvent, type OpenEvent } from './clickFilter'
+import { contactChanged } from './automations/hooks'
+import type { Automation, AutomationJob, AutomationRun, AutomationRunState } from '../features/automations/types'
 
 export type EmailStopReason = 'unsubscribed' | 'complained' | 'bounced'
 
@@ -30,6 +32,11 @@ const STOP_STATUS: Record<EmailStopReason, string> = { unsubscribed: 'unsubscrib
 export const DAILY_USAGE_DAYS = 400
 /** How long a read-only session for the host's staff lasts (`view_sessions`). */
 export const VIEW_SESSION_SECONDS = 60 * 60
+
+/** The id for a new list: above every list there is, and above any that was deleted (`list_id_floor`). */
+export function nextListId(data: Pick<DbSchema, 'lists' | 'list_id_floor'>): number {
+  return Math.max(data.list_id_floor ?? 0, ...data.lists.map((l) => Number(l.id))) + 1
+}
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex')
@@ -58,7 +65,7 @@ const dbPath = process.env.DATABASE_PATH || join(process.cwd(), 'local_db.json')
 
 type ApiKeyScope = 'api' | 'mcp'
 
-export type NotificationType = 'contact_added' | 'form_submission' | 'campaign_sent' | 'campaign_failed' | 'survey_response' | 'verifier_alert' | 'task_due' | 'proposal_viewed' | 'proposal_accepted' | 'sequence_paused' | 'sequence_reply' | 'ai_ready'
+export type NotificationType = 'contact_added' | 'form_submission' | 'campaign_sent' | 'campaign_failed' | 'survey_response' | 'verifier_alert' | 'task_due' | 'proposal_viewed' | 'proposal_accepted' | 'sequence_paused' | 'sequence_reply' | 'ai_ready' | 'automation'
 
 type ContactRecord = DbSchema['contacts'][number]
 export type RecipientRecord = DbSchema['campaign_recipients'][number]
@@ -470,6 +477,16 @@ export interface DbSchema {
   allowance?: Allowance | null
   /** Domains mail is sent from when the host runs sending (see sendingDomains.ts). */
   sending_domains?: SendingDomain[]
+  /** Automations (server/automations/), the runs waiting to start or carry on, and what each run did (the newest 2,000, 90 days). */
+  automations?: Automation[]
+  automation_jobs?: AutomationJob[]
+  automation_runs?: AutomationRun[]
+  /** Runs under way, by run id: their flow as it was, what their steps did, their joins. Gone when the run ends. */
+  automation_states?: Record<string, AutomationRunState>
+  /** Threads taken off the queue and being worked on. Cleared when each finishes: any left at start-up were cut off by a restart (engine.ts `recoverCutOffRuns`). */
+  automation_inflight?: Array<{ job_id: string; run_id: string; automation_id: string }>
+  /** The highest list id any list has had, once one was deleted: the next list is numbered above it, so it can't inherit what pointed at the old one. */
+  list_id_floor?: number
 }
 
 export interface ProspectingSettingsRecord {
@@ -1375,7 +1392,7 @@ class JsonDb {
       this.lastInsertId = id
       this.save()
     } else if (cleanSql.startsWith('INSERT INTO lists')) {
-      const id = this.data.lists.length > 0 ? Math.max(...this.data.lists.map(l => l.id)) + 1 : 1
+      const id = nextListId(this.data)
       this.data.lists.push({ id, name: params[0], created_at: params[1] })
       this.lastInsertId = id
       this.save()
@@ -1391,6 +1408,7 @@ class JsonDb {
         const exists = this.data.list_contacts.some(lc => lc.list_id === listId && lc.contact_email.toLowerCase().trim() === normalizedEmail)
         if (!exists) {
           this.data.list_contacts.push({ list_id: listId, contact_email: normalizedEmail })
+          contactChanged({ kind: 'added_to_list', email: normalizedEmail, listId: Number(listId) })
           this.save()
         }
       }
@@ -1449,6 +1467,7 @@ class JsonDb {
         }
       } else {
         this.data.contacts.push(contact)
+        contactChanged({ kind: 'contact_added', email })
         this.save()
       }
     } else if (cleanSql.startsWith('INSERT INTO campaigns')) {
@@ -1597,6 +1616,20 @@ class JsonDb {
       if (this.data.activities) {
         this.data.activities = this.data.activities.filter(a => !(a.contact_email === email && !a.deal_id && !a.company_id))
         for (const a of this.data.activities) if (a.contact_email === email) a.contact_email = null
+      }
+      // Automations keep no trace of them: who they ran for, runs waiting, and the run log.
+      for (const a of this.data.automations ?? []) if (a.ran_for?.includes(email)) a.ran_for = a.ran_for.filter(e => e !== email)
+      // A run for them goes whole; their part of anyone else's (a For each) only ends, so the rest meets at its join.
+      const theirRuns = new Set(Object.entries(this.data.automation_states ?? {}).filter(([, st]) => st.event.contact_email === email).map(([id]) => id))
+      for (const r of this.data.automation_runs ?? []) if (r.contact_email === email) theirRuns.add(r.id)
+      for (const id of theirRuns) delete this.data.automation_states?.[id]
+      if (this.data.automation_jobs) {
+        this.data.automation_jobs = this.data.automation_jobs.filter(j => !theirRuns.has(j.run_id))
+        for (const j of this.data.automation_jobs) if (j.contact_email === email) Object.assign(j, { contact_email: null, locals: null, erased: true })
+      }
+      if (this.data.automation_runs) {
+        this.data.automation_runs = this.data.automation_runs.filter(r => !theirRuns.has(r.id))
+        for (const r of this.data.automation_runs) if (r.steps.some(s => s.contact === email)) r.steps = r.steps.filter(s => s.contact !== email)
       }
       this.save()
     } else if (cleanSql.startsWith('PRAGMA')) {
@@ -1911,6 +1944,7 @@ class JsonDb {
     return true
   }
 
+  /** Who it was made for is left to the caller to check (an automation may use it). */
   deletePersona(id: string) {
     if (!this.data.personas) return
     this.data.personas = this.data.personas.filter(p => p.id !== id)
@@ -2471,6 +2505,7 @@ class JsonDb {
       }
       this.data.contacts.push(contact)
       created = true
+      contactChanged({ kind: 'contact_added', email: normalized })
     }
     Object.assign(contact, patch.builtin ?? {})
     if (patch.custom && Object.keys(patch.custom).length) contact.custom = { ...contact.custom, ...patch.custom }
@@ -2482,6 +2517,7 @@ class JsonDb {
     const normalized = email.toLowerCase().trim()
     if (!this.data.list_contacts.some(lc => lc.list_id === listId && lc.contact_email === normalized)) {
       this.data.list_contacts.push({ list_id: listId, contact_email: normalized })
+      contactChanged({ kind: 'added_to_list', email: normalized, listId })
       this.save()
     }
   }

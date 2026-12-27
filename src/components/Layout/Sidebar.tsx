@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { queryKeys } from '../../queryKeys'
-import { AlertTriangle, Mail, BarChart3, Search, Users, Contact, LogOut, Settings, FileText, UserCircle, X, ClipboardList, LayoutTemplate, Building2, Kanban, Handshake, ListChecks, Repeat, ChevronDown, ChevronRight, ChevronsUpDown, Inbox } from 'lucide-react'
+import { AlertTriangle, Mail, BarChart3, Search, Users, Contact, LogOut, Settings, FileText, UserCircle, X, ClipboardList, LayoutTemplate, Building2, Kanban, Handshake, ListChecks, Repeat, ChevronDown, ChevronRight, ChevronsUpDown, Inbox, Workflow } from 'lucide-react'
 import { useSignOut } from '../../hooks/useSignOut'
 import { checkAuthFn, getUsageFn, inboxWaitingFn, prospectingStatusFn, tasksFn } from '../../server/functions'
 import { dueBucket } from '../../features/sales/tasks'
@@ -11,7 +11,7 @@ import { Avatar } from '../ui/Avatar'
 import { MagpieWordmark } from '../ui/MagpieLogo'
 
 // Grouped by the job being done: finding people, the people themselves,
-// selling to them, and marketing to them.
+// selling to them, marketing to them, and what runs on its own.
 const navItems = [
   {
     label: 'Find',
@@ -47,6 +47,10 @@ const navItems = [
       { label: 'Surveys', to: '/marketing/surveys', icon: ClipboardList },
       { label: 'Analytics', to: '/marketing/analytics', icon: BarChart3 },
     ],
+  },
+  {
+    label: 'Automate',
+    items: [{ label: 'Automations', to: '/sales/automations', icon: Workflow }],
   },
 ]
 

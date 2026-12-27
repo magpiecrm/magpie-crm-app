@@ -15,6 +15,10 @@ export interface SheetProps {
   footer?: React.ReactNode
   /** A side sheet wide enough to read in (an email conversation), full width on a phone. */
   wide?: boolean
+  /** Leave the page behind readable: no blur, a lighter veil. For an editor that works on what's beside it. */
+  clear?: boolean
+  /** Its name for screen readers (and tests) when `title` is more than a string. */
+  label?: string
 }
 
 const SIDE_CLASSES: Record<NonNullable<SheetProps['side']>, string> = {
@@ -39,6 +43,8 @@ export function Sheet({
   className = '',
   footer,
   wide = false,
+  clear = false,
+  label,
 }: SheetProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   usePopupLayer(isOpen, onClose, panelRef)
@@ -48,12 +54,14 @@ export function Sheet({
   return (
     <PopupPortal>
     <div className="fixed inset-0 z-[60]">
-      <div className="popup-overlay absolute inset-0 bg-black/[0.18] backdrop-blur-[1px] dark:bg-black/55" onClick={onClose} aria-hidden="true" />
+      <div className={`popup-overlay absolute inset-0 ${clear ? 'bg-black/[0.06] dark:bg-black/30' : 'bg-black/[0.18] backdrop-blur-[1px] dark:bg-black/55'}`} onClick={onClose} aria-hidden="true" />
 
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
+        // Named by its title, so screen readers (and tests) can tell one sheet from another.
+        aria-label={label ?? (typeof title === 'string' ? title : undefined)}
         tabIndex={-1}
         className={`absolute bg-popover text-popover-foreground border-border dark:border-white/10 flex flex-col shadow-xl outline-none ${SIDE_CLASSES[side]} ${sideWidth(side, wide)} ${className}`}
       >

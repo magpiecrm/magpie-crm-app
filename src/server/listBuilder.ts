@@ -6,7 +6,7 @@
 // Previews run the same selection as the write, so what's promised is what's
 // done. They return counts only: who matched stays on the server.
 
-import { db, type DbSchema } from './db'
+import { db, nextListId, type DbSchema } from './db'
 import { blanksIn, listFilterFields, selectForList, contactForPage, type ContactFilter, type FilterableContact, type SavedFilter } from '../features/contacts/contactFilters'
 import { engagementByEmail } from './engagement'
 import { optedOutAt } from './prospecting/suppression'
@@ -14,6 +14,7 @@ import { classifySeniority } from './prospecting/seniority'
 import { bucketOf } from './prospecting/types'
 import { syncCompanies } from './sales/companies'
 import { whyNotEmailable } from './sequences'
+import { contactChanged } from './automations/hooks'
 
 export interface ListPreview {
   /** Everyone the filters pick. */
@@ -101,7 +102,7 @@ export function buildList(input: { name: string; filters: ContactFilter[] }): Li
     syncCompanies(data)
     const { preview, emails, labelled } = evaluate(data, input.filters, new Set(), new Set())
     if (emails.length === 0) throw new Error('No contacts match these filters.')
-    const id = data.lists.length ? Math.max(...data.lists.map((l) => l.id)) + 1 : 1
+    const id = nextListId(data)
     data.lists.push({ id, name, created_at: new Date().toISOString(), built_from: { filters: labelled, refreshed_at: null, removed: [] } })
     for (const email of emails) data.list_contacts.push({ list_id: id, contact_email: email })
     return { ...preview, id, name }
@@ -133,7 +134,10 @@ export function addNewMatches(listId: number): ListPreview {
     syncCompanies(data)
     const { built } = builtList(data, listId)
     const { preview, emails } = evaluate(data, built.filters, onList(data, listId), new Set(built.removed))
-    for (const email of emails) data.list_contacts.push({ list_id: listId, contact_email: email })
+    for (const email of emails) {
+      data.list_contacts.push({ list_id: listId, contact_email: email })
+      contactChanged({ kind: 'added_to_list', email, listId })
+    }
     built.refreshed_at = new Date().toISOString()
     return preview
   })

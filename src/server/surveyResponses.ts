@@ -1,6 +1,7 @@
 import crypto from 'crypto'
 import { db } from './db'
 import { notify } from './notify'
+import { emitAutomationEvent } from './automations/events'
 import { isSurveyOpen } from './surveys'
 import { decodeSurveyToken, type SurveyToken } from './surveyLinks'
 import { applySurveyToContact } from './surveyContacts'
@@ -167,6 +168,10 @@ export function submitSurveyPage(input: SubmitPageInput): SubmitPageResult {
     updated_at: now,
   } satisfies Partial<SurveyResponse>)
   db.saveSurveyResponse(response)
+
+  if (completing && !isTest) {
+    emitAutomationEvent({ kind: 'survey_completed', contact_email: response.contact_email ?? null, survey_id: survey.id, label: `Completed "${survey.name}"` })
+  }
 
   if (completing && !isTest && survey.settings.notifyOnResponse) {
     const who = response.contact_email ?? 'Someone'

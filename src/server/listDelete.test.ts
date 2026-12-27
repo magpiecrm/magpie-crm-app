@@ -115,13 +115,12 @@ describe('deleting a list', () => {
     expect(hasList(id)).toBe(false)
   })
 
-  it("can't reach unrelated people when a new list gets the old id", async () => {
-    const id = Math.max(...db.data.lists.map((l) => l.id)) + 1
-    expect(await list()).toBe(id)
+  it("can't reach unrelated people through a deleted list's id", async () => {
+    const id = await list()
     const sent = campaignOn(id, { status: 'sent' })
     await emailService.deleteList(id)
-    // Ids are the highest plus one, so the next list gets it back.
-    expect(await list(['someone-else@globex.test'])).toBe(id)
+    // A deleted list's number isn't given out again, and a sent campaign no longer points at it.
+    expect(await list(['someone-else@globex.test'])).toBeGreaterThan(id)
     expect(db.data.campaigns.find((c) => c.id === sent)?.list_id).toBeNull()
   })
 

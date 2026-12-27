@@ -12,6 +12,7 @@ import { usePersonaDraft } from '../../../features/prospects/useAiRun'
 import type { Persona, PersonaCriteria } from '../../../features/prospects/types'
 import type { PersonaStats } from '../../../server/personaStats'
 import { confirmDialog } from '../../../components/ui/confirm'
+import { toast } from '../../../components/ui/toast'
 
 export const Route = createFileRoute('/collection/personas/')({
   component: PersonasPage,
@@ -98,6 +99,7 @@ function PersonasPage() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deletePersonaFn({ data: { id } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.prospects.personas() }),
+    onError: (err) => toast.error("Couldn't delete the persona", { description: err instanceof Error ? err.message : undefined }),
   })
 
   const confirmDelete = async (persona: Persona) => {

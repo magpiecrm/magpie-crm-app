@@ -208,6 +208,29 @@ key), with the app's actions as tools.
     ports 587/465 on public addresses. Inboxes connected before this are
     checked once by the scheduler (`checkEarlierInboxes`). Microsoft 365
     isn't supported (password logins).
+  - `automations/` — "when X happens, do Y" (Automate → Automations), built as a
+    flow on a top-down canvas: steps one under another, with If / else and
+    Switch (one path), Parallel (every path, then a join) and For each (the
+    steps once per person on a list or saved by an earlier Find prospects,
+    then a join) nesting steps inside them (`FlowStep`, helpers in
+    `features/automations/flow.ts`, shared by the editor and the server). A
+    trigger (form, survey, first sequence reply, proposal opened/accepted,
+    contact added, added to a list, by hand, a schedule) queues a run
+    (`events.ts` `emitAutomationEvent`) with its own copy of the flow
+    (`automation_states`); the scheduler's minute tick and a short kick move
+    its threads (`automation_jobs`, `engine.ts`) through it, doing actions
+    through the same code the pages use (`actions.ts`), each logged in
+    `automation_runs`. Steps keep outputs later ones use
+    (`{{ steps.<id>.<output> }}`, and If / else and Switch can go by them);
+    `availableAt` says which a step may use, and saving refuses others.
+    Contact creation and list additions reach it through `hooks.ts`, which
+    `db.ts` calls without importing automations. A thread is taken off the
+    queue before it moves (never done twice); a wait re-queues it; a failed
+    step ends the whole run; prospect searches run in a slow lane of their
+    own. An automation's own actions can't set it off again (`chainStore`,
+    at most `MAX_CHAIN` deep). New ones are saved switched off. Email from an
+    automation skips cold prospects where daily limits apply, since only
+    campaigns and sequences count towards them.
   - `team.ts` — teammates where the host runs sign-in (`PASSWORD_LOGIN=off`).
     Getting in takes the person in the workspace's organisation at the host
     and their email as a user here (`signInLink.ts` refuses anyone else), so
