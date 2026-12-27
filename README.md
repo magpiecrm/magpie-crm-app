@@ -19,6 +19,10 @@
 </p>
 
 <p align="center">
+  <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives"></a>
+</p>
+
+<p align="center">
   <a href="#getting-started"><strong>Install</strong></a> ·
   <a href="https://magpiecrm.com/pricing?utm_source=github&utm_medium=readme"><strong>MagpieCRM Cloud</strong></a> ·
   <a href="https://magpiecrm.com">Website</a> ·
